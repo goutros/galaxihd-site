@@ -239,6 +239,13 @@
   #cursor.hot { scale: 1.25; }
   @media (prefers-reduced-motion: reduce) { #cursor { transition: opacity .15s ease; } }
   #fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 999; }
+  /* Shockbyte partner banner (code GALAXI25), between Latest Videos and Shorts; same lift as the socials */
+  /* transparent banner: the site's stars show through, so no card shadow. Corners are stepped like a Minecraft texture:
+     the banner is 32 'pixels' tall and each corner cuts 3-1-1 pixels (% values keep it locked to the 2560x403 image) */
+  .sponsor { display: block; transition: transform .15s ease; }
+  .sponsor:hover, .sponsor:focus-visible { transform: translateY(-3px); }
+  .sponsor:focus-visible { outline: 3px solid var(--sky-deep); outline-offset: 3px; }
+  .sponsor img { display: block; width: 100%; height: auto; clip-path: polygon(1.4758% 0.0%, calc(100% - 1.4758%) 0.0%, calc(100% - 1.4758%) 3.125%, calc(100% - 0.4919%) 3.125%, calc(100% - 0.4919%) 9.375%, 100% 9.375%, 100% calc(100% - 9.375%), calc(100% - 0.4919%) calc(100% - 9.375%), calc(100% - 0.4919%) calc(100% - 3.125%), calc(100% - 1.4758%) calc(100% - 3.125%), calc(100% - 1.4758%) 100%, 1.4758% 100%, 1.4758% calc(100% - 3.125%), 0.4919% calc(100% - 3.125%), 0.4919% calc(100% - 9.375%), 0 calc(100% - 9.375%), 0 9.375%, 0.4919% 9.375%, 0.4919% 3.125%, 1.4758% 3.125%); } /* clip the image, not the link, so the focus outline still shows */
   footer { text-align: center; color: #fff; font-size: .85rem; line-height: 1.6; opacity: .9; }
   footer a { color: #fff; }
   footer small { font-size: .7rem; opacity: .7; }
