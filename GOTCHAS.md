@@ -1,0 +1,1 @@
+- Changed style.css or site.js? Bump the ?v= on every page (index, hire, privacy, portfolio...), or returning visitors keep the cached old file (2026-11-30: Shockbyte banner drew at 2560px and broke the layout).
