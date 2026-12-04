@@ -1,1 +1,2 @@
 - Changed style.css or site.js? Bump the ?v= on every page (index, hire, privacy, portfolio...), or returning visitors keep the cached old file (2026-11-30: Shockbyte banner drew at 2560px and broke the layout).
+- Never remove the `google-site-verification` meta tag from index.html: it keeps Search Console (teamgalaxihd@, verified 2026-12-04) verified. New public page? Add it to sitemap.xml too.
