@@ -119,10 +119,11 @@
     // Z / Enter / Space confirm, X / Shift cancel, arrows or WASD move
     const keyName = k => ({ z: "z", Z: "z", Enter: "z", " ": "z", x: "x", X: "x", Shift: "x", Escape: "esc",
       w: "ArrowUp", W: "ArrowUp", a: "ArrowLeft", A: "ArrowLeft", s: "ArrowDown", S: "ArrowDown", d: "ArrowRight", D: "ArrowRight", r: "r", R: "r" })[k] || k;
-    const kd = e => { const k = keyName(e.key);
+    const kd = e => { const k = keyName(e.key); if (ac && ac.state === "suspended") ac.resume(); // iOS only unlocks audio inside a gesture
       if (k === "m" || k === "M") { musicMuted = !musicMuted; if (musicGain) musicGain.gain.value = musicMuted ? 0 : (boss.musicVolume ?? .35); } if (!down.has(k)) hit.add(k); down.add(k); if (k.startsWith("Arrow") || k === "z") e.preventDefault(); e.stopPropagation(); };
     const ku = e => down.delete(keyName(e.key));
     addEventListener("keydown", kd, true); addEventListener("keyup", ku, true);
+    const onBlur = () => { down.clear(); drag = null; }; addEventListener("blur", onBlur); // no keyup arrives once the window loses focus
     const toCanvas = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height }; };
     let tap = null, drag = null;
     cv.addEventListener("contextmenu", e => { e.preventDefault(); hit.add("x"); }); // right-click = back
@@ -137,6 +138,7 @@
       if (drag) { const p = toCanvas(e); drag.cx = p.x; drag.cy = p.y; } // Mario mode steers toward the finger, swipe up jumps
       if (drag && state === "dodge" && !soul.mario) { const p = toCanvas(e); moveSoul(drag.sx + (p.x - drag.x) * 1.4, soul.blue ? soul.y : drag.sy + (p.y - drag.y) * 1.4); } }); // blue SOUL: drag steers, tap jumps
     cv.addEventListener("pointerup", e => { // a quick vertical swipe while dodging counts as Up / Down (the Sonic lanes)
+      if (ac && ac.state === "suspended") ac.resume(); // a touch counts as a gesture on pointerup, not pointerdown
       if (drag && state === "dodge") { const p = toCanvas(e), dy = p.y - drag.y; if (Math.abs(dy) > 24 && Math.abs(dy) > Math.abs(p.x - drag.x)) hit.add(dy < 0 ? "ArrowUp" : "ArrowDown"); }
       drag = null; });
     const inside = (p, x, y, w, h) => p && p.x >= x && p.x <= x + w && p.y >= y && p.y <= y + h;
@@ -583,7 +585,7 @@
 
     // ---------- main loop ----------
     let last = performance.now(), raf;
-    function frame(now) { const dt = Math.min(50, now - last); last = now; step(dt); raf = requestAnimationFrame(frame); }
+    function frame(now) { const dt = Math.min(50, now - last); last = now; step(dt); if (wrap.isConnected) raf = requestAnimationFrame(frame); }
     function step(dt) { // one frame (the sim calls this too)
       if (state === "dodge") dt *= (foe?.last === "Spare" ? boss.spareRush || 1 : 1) * (foe?.loop ? boss.tired || 1 : 1) * ((cur && cur.mods.speed) || 1) * ((round.t && (round.t.speed ?? (boss.turnSpeeds || [])[boss.turns.indexOf(round.t)])) || 1); // spared too early / tired / an event / the turn's own pace (boss.turnSpeeds, set by tools/balance.py; the sim overrides it with turn.speed)
       if (cur) cur.t = (cur.t || 0) + dt;
@@ -871,7 +873,7 @@
     function drawDead() { death.draw(clock); }
 
     function cleanup() {
-      cancelAnimationFrame(raf); removeEventListener("keydown", kd, true); removeEventListener("keyup", ku, true); removeEventListener("resize", fit);
+      cancelAnimationFrame(raf); removeEventListener("keydown", kd, true); removeEventListener("keyup", ku, true); removeEventListener("blur", onBlur); removeEventListener("resize", fit);
       document.documentElement.style.overflow = oldOverflow; wrap.remove(); stopMusic(); try { ac && ac.close(); } catch {}
     }
     close.onclick = cleanup;

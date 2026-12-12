@@ -26,12 +26,67 @@ const BUILD = ME.search; // "?v=..." from the page's own <script> tag, passed on
     const img = new Image(); img.alt = ""; img.decoding = "async"; img.loading = "lazy";
     img.onload = () => { img.classList.add("ready"); b.classList.add("ready"); };
     img.src = `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`;
-    b.append(img); b.onclick = () => play(fig);
+    b.append(img); b.onclick = () => { // carousel cards slide to the middle of the row and open the pop-up player
+      const rail = fig.closest(".rail");
+      if (!rail) return play(fig);
+      rail.glideTo?.(fig); lightbox(v, b, false);
+    };
     return b;
   }
 
+  // pop-up player (carousels): the video zooms out of its card to the middle of the screen, above a dimmed page,
+  // rounded corners, its thumbnail breathing until YouTube loads. (x), Esc or a click outside zooms it back into the card.
+  function lightbox(v, origin, tall, onClose) {
+    const dlg = document.createElement("dialog"); dlg.className = "vlight"; dlg.setAttribute("aria-label", v.title);
+    dlg.innerHTML = '<div class="vl-bg"></div><div class="vl-frame loading"></div><button class="vl-x" aria-label="Close video"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>';
+    const frame = dlg.querySelector(".vl-frame"), bg = dlg.querySelector(".vl-bg"), x = dlg.querySelector(".vl-x");
+    frame.style.setProperty("--poster", `url(https://i.ytimg.com/vi/${v.id}/hqdefault.jpg)`);
+    const size = () => { // biggest 16:9 (or 9:16 for Shorts) box that fits with a margin round it
+      const W = innerWidth - 32, H = innerHeight - 96, r = tall ? 9 / 16 : 16 / 9;
+      let w = Math.min(W, tall ? 480 : 1120), h = w / r; if (h > H) { h = H; w = h * r; }
+      frame.style.width = w + "px"; frame.style.height = h + "px";
+    };
+    size(); addEventListener("resize", size);
+    const f = document.createElement("iframe");
+    f.src = `https://www.youtube-nocookie.com/embed/${v.id}?autoplay=1&playsinline=1&rel=0&iv_load_policy=3`;
+    f.title = v.title; f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen"; f.allowFullscreen = true;
+    f.onload = () => { setTimeout(() => frame.classList.remove("loading"), 250); keep(); };
+    frame.append(f);
+    const fx = () => ["cursor", "fx"].map(id => document.getElementById(id)).filter(Boolean);
+    document.body.append(dlg); dlg.showModal(); document.documentElement.classList.add("vl-open");
+    dlg.append(...fx()); // star cursor + its sparkle trail ride above the dim and blur (the dialog is in the top layer)
+    const from = () => { // transform that puts the frame exactly over its card
+      const a = origin.getBoundingClientRect(), b = frame.getBoundingClientRect();
+      if (!a.width || a.bottom < 0 || a.top > innerHeight) return "translate(0, 40px) scale(.9)";
+      return `translate(${a.left + a.width / 2 - (b.left + b.width / 2)}px, ${a.top + a.height / 2 - (b.top + b.height / 2)}px) scale(${a.width / b.width}, ${a.height / b.height})`;
+    };
+    const ease = "cubic-bezier(.22, 1, .36, 1)", T = calm ? 0 : 420;
+    frame.animate([{ transform: from(), borderRadius: "14px" }, { transform: "none" }], { duration: T, easing: ease });
+    bg.animate([{ opacity: 0 }, { opacity: 1 }], { duration: T, easing: "ease-out" });
+    x.animate([{ opacity: 0 }, { opacity: 1 }], { duration: T, delay: T * .5, fill: "backwards" });
+    [T + 20, T + 400, T + 1000].forEach(t => setTimeout(() => dispatchEvent(new Event("star-check")), t)); // the video grew in under the mouse: hide the star cursor
+    let closing = false;
+    const close = () => {
+      if (closing) return; closing = true;
+      f.remove(); // sound stops at once
+      x.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T * .4, fill: "forwards" });
+      bg.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T, easing: "ease-in", fill: "forwards" });
+      frame.animate([{ transform: "none" }, { transform: from(), borderRadius: "14px" }], { duration: T, easing: "cubic-bezier(.5, 0, .2, 1)", fill: "forwards" });
+      setTimeout(() => { document.body.append(...fx()); dlg.close(); dlg.remove(); document.documentElement.classList.remove("vl-open"); removeEventListener("resize", size); origin.focus?.({ preventScroll: true }); onClose?.(); }, T); // a timer, not onfinish: paused/background tabs never finish animations
+    };
+    x.onclick = close; bg.onclick = close;
+    dlg.addEventListener("cancel", e => { e.preventDefault(); close(); }); // Esc
+    // a click on the YouTube player hands it the keyboard, and its keys never reach this page, so Esc would do nothing:
+    // take focus straight back (clicks on the player still work: pause, seek, fullscreen)
+    const keep = () => setTimeout(() => { if (!closing && document.activeElement === f) x.focus({ preventScroll: true }); }, 0);
+    addEventListener("blur", keep);
+    dlg.addEventListener("close", () => removeEventListener("blur", keep));
+    x.focus({ preventScroll: true });
+  }
+
   function player(v) {
-    const wrap = document.createElement("div"); wrap.className = "player";
+    const wrap = document.createElement("div"); wrap.className = "player poster";
+    wrap.style.setProperty("--poster", `url(https://i.ytimg.com/vi/${v.id}/hqdefault.jpg)`);
     const f = document.createElement("iframe");
     f.src = `https://www.youtube-nocookie.com/embed/${v.id}?autoplay=1&enablejsapi=1`;
     f.title = v.title; f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen"; f.allowFullscreen = true;
@@ -49,12 +104,13 @@ const BUILD = ME.search; // "?v=..." from the page's own <script> tag, passed on
       try { const s = JSON.parse(e.data).info?.playerState; if (s != null) playing = s === 1 || s === 3; } catch {}
     };
     addEventListener("message", hear);
-    f.onload = () => { f.style.opacity = 1; wrap.style.animation = "none"; send("listening"); };
+    f.onload = () => { f.style.opacity = 1; wrap.classList.remove("poster"); wrap.style.animation = "none"; wrap.style.background = "#000"; send("listening"); };
     wrap.append(f, shield); return wrap;
   }
 
   // show only as many tiles as fill complete rows (the open video takes a whole row by itself)
   function layout(grid) {
+    if (getComputedStyle(grid).display === "flex") return grid.tiles.forEach(f => f.hidden = false); // phone rail: every tile, side by side
     const c = cols(grid), others = grid.tiles.filter(f => f !== current);
     const full = Math.floor(others.length / c) * c;
     const cap = Math.min(Math.ceil(grid.show / c) * c, full) || others.length;
@@ -65,6 +121,101 @@ const BUILD = ME.search; // "?v=..." from the page's own <script> tag, passed on
     if (grid.yt) grid.yt.hidden = !grid.expanded;
   }
 
+  // every carousel: mouse wheel, click-drag, touch and arrow keys move it.
+  // Rows with centred cards (the 3D ones) don't use CSS snap: Chrome snaps to each card's *transformed* box, and the
+  // tilt changes as the row moves, so CSS snap kept pulling cards off-centre. Instead, after any scroll stops
+  // (touch fling, drag, trackpad) the row glides to the nearest card here.
+  // Wheel = Minecraft hotbar: one card per wheel click, a long spin runs through as many. Notches are told apart by
+  // timing, not size (macOS shrinks a mouse notch to a few px): the first event of a scroll, or one 35ms+ after the
+  // last, is one card; a dense stream (trackpad, free-spin, Logi smooth scrolling) is banked at one card per PAD px.
+  // The page always wins: the wheel only moves a row when the pointer has rested on it (HOVER ms) and the page
+  // wasn't just scrolling (PAGE ms), and at the first/last card the page scrolls on.
+  let pageScrolled = 0;
+  addEventListener("scroll", () => pageScrolled = performance.now(), { passive: true });
+  function swipe(el, step) {
+    const PAD = 80, HOVER = 250, PAGE = 300, D = 320, ease = t => 1 - (1 - t) ** 3;
+    let bank = 0, goal = null, raf = 0, from = 0, t0 = 0, guard, lastEvent = -1e9, lastMove = -1e9, hoverSince = 1e12, touching = false, settle;
+    const centred = () => [...el.children].filter(k => getComputedStyle(k).scrollSnapAlign.includes("center") && k.offsetWidth);
+    const at = k => k.offsetLeft + k.offsetWidth / 2 - el.clientWidth / 2; // scroll position that centres card k
+    const range = () => { const s = centred(), full = el.scrollWidth - el.clientWidth; return s.length ? [Math.max(0, at(s[0])), Math.min(full, at(s.at(-1)))] : [0, full]; };
+    const stop = () => { cancelAnimationFrame(raf); clearTimeout(guard); goal = null; raf = 0; el.style.scrollSnapType = ""; };
+    const run = now => {
+      const t = Math.min(1, (now - t0) / D);
+      el.scrollLeft = from + (goal - from) * ease(t);
+      if (t < 1) raf = requestAnimationFrame(run); else { el.scrollLeft = goal; stop(); }
+    };
+    const glideTo = x => {
+      const [lo, hi] = range(); goal = Math.max(lo, Math.min(hi, x));
+      if (calm) { el.scrollLeft = goal; goal = null; return; }
+      el.style.scrollSnapType = "none"; from = el.scrollLeft; t0 = performance.now();
+      if (!raf) raf = requestAnimationFrame(run);
+      clearTimeout(guard); guard = setTimeout(() => { if (goal !== null) { el.scrollLeft = goal; stop(); } }, D + 300); // frames paused (hidden tab): land anyway
+    };
+    el.glideTo = k => glideTo(at(k)); // slide card k to the middle
+    // move n cards: from the card nearest where the row is (or is heading), so steps always land dead centre
+    el.glide = n => {
+      const s = centred(), base = goal ?? el.scrollLeft;
+      if (!s.length) return glideTo(base + n * step());
+      let i = 0; s.forEach((k, j) => { if (Math.abs(at(k) - base) < Math.abs(at(s[i]) - base)) i = j; });
+      glideTo(at(s[Math.max(0, Math.min(s.length - 1, i + n))]));
+    };
+    // settle: when a touch fling, drag or trackpad scroll ends, ease onto the nearest card
+    el.addEventListener("scroll", () => {
+      if (raf || touching || !centred().length) return;
+      clearTimeout(settle); settle = setTimeout(() => { if (!raf && !touching && x0 === null) el.glide(0); }, 140);
+    }, { passive: true });
+    el.addEventListener("touchstart", () => { touching = true; if (raf) stop(); }, { passive: true });
+    addEventListener("touchend", () => { if (touching) { touching = false; el.dispatchEvent(new Event("scroll")); } }, { passive: true });
+    el.addEventListener("pointerdown", () => raf && stop());
+    el.addEventListener("pointerenter", () => { hoverSince = performance.now(); swipe.hovered = el; });
+    el.addEventListener("pointerleave", () => { hoverSince = 1e12; if (swipe.hovered === el) swipe.hovered = null; });
+    el.addEventListener("wheel", e => {
+      if (Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return; // sideways trackpad swipe / tilt wheel: native, then settles
+      const now = performance.now(), dir = Math.sign(e.deltaY), [lo, hi] = range(), pos = goal ?? el.scrollLeft;
+      if (!dir) return;
+      const busy = now - lastMove < 200; // this row is mid-spin: keep the rest of that spin
+      if (!busy && (now - hoverSince < HOVER || now - pageScrolled < PAGE)) return; // just passing over, or scrolling the page: page wins
+      if ((dir < 0 && pos <= lo + 2) || (dir > 0 && pos >= hi - 2)) { bank = 0; if (busy) e.preventDefault(); return; } // at the end: page scrolls on
+      e.preventDefault(); lastMove = now;
+      const gap = e.timeStamp - lastEvent; lastEvent = e.timeStamp;
+      if (gap >= 35 || e.deltaMode === 1 || Math.sign(bank) !== dir) { bank = 0; return el.glide(dir); }
+      bank += e.deltaY * (e.deltaMode === 2 ? 400 : 1);
+      while (Math.abs(bank) >= PAD) { bank -= dir * PAD; el.glide(dir); }
+    }, { passive: false });
+    let x0 = null, s0 = 0, moved = false;
+    el.addEventListener("pointerdown", e => { moved = false; if (e.pointerType !== "mouse" || e.button) return; x0 = e.clientX; s0 = el.scrollLeft; });
+    addEventListener("pointermove", e => {
+      if (x0 === null) return;
+      if (!(e.buttons & 1)) return drop(); // the release never arrived (context menu took it)
+      if (!moved && Math.abs(e.clientX - x0) > 6) { moved = true; el.style.scrollSnapType = "none"; el.classList.add("dragging"); }
+      if (moved) el.scrollLeft = s0 - (e.clientX - x0);
+    });
+    const drop = () => {
+      if (x0 === null) return; x0 = null;
+      if (moved) { el.classList.remove("dragging"); el.style.scrollSnapType = ""; el.dispatchEvent(new Event("scroll")); } // settles on the nearest card
+    };
+    addEventListener("pointerup", drop);
+    el.addEventListener("click", e => { if (moved && e.detail) { e.preventDefault(); e.stopPropagation(); moved = false; } }, true); // a drag isn't a click
+    el.addEventListener("dragstart", e => e.preventDefault());
+
+  }
+
+  // back to a normal tile: thumbnail in, close button out
+  function shut(fig) { fig.classList.remove("open"); fig.firstChild.replaceWith(fig.savedThumb || thumb(fig)); fig.querySelector(".vclose")?.remove(); }
+
+  // the (x) on an open video, bottom right of its caption: shrinks it back into the grid
+  function close() {
+    if (!current) return;
+    const fig = current, grid = fig.parentElement, tiles = grid.tiles.filter(t => !t.hidden);
+    const first = new Map(tiles.map(el => [el, el.getBoundingClientRect()])), h0 = grid.offsetHeight;
+    shut(fig); current = null; layout(grid);
+    fig.firstChild.focus({ preventScroll: true });
+    // the box shrinks on the same curve and clock as the tiles, so everything below slides up with it instead of jumping
+    if (!calm) grid.animate([{ height: h0 + "px" }, { height: grid.offsetHeight + "px" }], { duration: 520, easing: "cubic-bezier(.65, 0, .35, 1)" });
+    glide(grid.tiles, first, fig, true);
+    if (grid.repaint) setTimeout(grid.repaint, 560); // after the shrink, the rail gets its depth look back
+  }
+
   function play(fig) {
     const grids = new Set([fig.parentElement, current && current.parentElement].filter(Boolean));
     const tiles = [...grids].flatMap(g => g.tiles.filter(t => !t.hidden));
@@ -72,10 +223,16 @@ const BUILD = ME.search; // "?v=..." from the page's own <script> tag, passed on
     const r0 = first.get(fig), centreY = r0.top + r0.height / 2;
     const swap = current && current.parentElement === fig.parentElement; // player already open in this box
 
-    if (current) { current.classList.remove("open"); current.firstChild.replaceWith(thumb(current)); }
+    if (current) { shut(current); }
+    if (fig.firstChild.classList.contains("thumb")) fig.savedThumb = fig.firstChild; // reused on close, so the picture is there at once (no fade from black)
     fig.firstChild.replaceWith(player(fig.video)); fig.classList.add("open");
+    const x = document.createElement("button"); x.className = "vclose"; x.setAttribute("aria-label", "Close video");
+    x.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>'; x.onclick = close;
+    fig.querySelector("figcaption").append(x);
+    x.focus({ preventScroll: true });
     current = fig;
     grids.forEach(layout);
+    fig.parentElement.scrollLeft = 0; // phone rail: the open video is first in the row
 
     // swapping inside one box: the player stays put (top row), box height is unchanged, so the page doesn't move
     if (!swap) { const r1 = fig.getBoundingClientRect(); scrollBy({ top: r1.top + r1.height / 2 - centreY, behavior: "instant" }); } // start level with the click
@@ -93,18 +250,27 @@ const BUILD = ME.search; // "?v=..." from the page's own <script> tag, passed on
     const mid = innerHeight / 2;
     const to = still ? from : Math.max(0, Math.min(max, from + p.top + p.height / 2 - mid));
     if (calm) return scrollTo({ top: to, behavior: "instant" });
-    const ease = t => 1 - (1 - t) ** 3, t0 = performance.now(), D = 450;
+    // FLIP scales from the top-left corner (the maths assumes it); a tile that changes size hides its caption
+    // while it stretches and fades it back in at the end, so text never squashes
+    const ease = t => t < .5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2, t0 = performance.now(), D = 520; // ease-in-out: no snap at the start
+    const caps = new Map();
+    last.forEach((b, el) => {
+      el.style.transformOrigin = "0 0";
+      const a = first.get(el), c = el.querySelector("figcaption");
+      if (a && c && Math.abs(a.width - b.width) > 2) caps.set(el, c);
+    });
     const frame = now => {
-      if (id !== run) return; // a newer click took over
+      if (id !== run) return caps.forEach(c => c.style.opacity = ""); // a newer click took over
       const t = Math.min(1, (now - t0) / D), k = 1 - ease(t);
       last.forEach((b, el) => {
         const a = first.get(el);
         if (a) el.style.transform = `translate(${k * (a.left - b.left)}px, ${k * (a.top - b.top)}px) scale(${1 + k * (a.width / b.width - 1)}, ${1 + k * (a.height / b.height - 1)})`;
-        else { el.style.opacity = 1 - k; el.style.transform = `scale(${1 - k * .1})`; }
+        else { el.style.opacity = 1 - k; el.style.transform = `translate(${b.width * .05 * k}px, ${b.height * .05 * k}px) scale(${1 - k * .1})`; }
       });
+      caps.forEach(c => c.style.opacity = Math.max(0, (t - .7) / .3));
       scrollTo({ top: to + (from - to) * k, behavior: "instant" });
       if (t < 1) requestAnimationFrame(frame);
-      else last.forEach((b, el) => el.style.transform = el.style.opacity = "");
+      else { last.forEach((b, el) => el.style.transform = el.style.opacity = el.style.transformOrigin = ""); caps.forEach(c => c.style.opacity = ""); }
     };
     requestAnimationFrame(frame);
   }
@@ -112,6 +278,48 @@ const BUILD = ME.search; // "?v=..." from the page's own <script> tag, passed on
   // shorts strip: tiles go in front of the YouTube button. Only the newest Short autoplays (muted, looping) while it's in view;
   // clicking any Short plays it with sound and stops the one before.
   // Scrolled out of view = back to the thumbnail. Reduced motion: no autoplay. Players load behind the same shimmer as the video grids.
+  // coverflow (home Shorts): each tile tilts, shrinks and dims by its distance from the centre, recomputed on scroll.
+  // Two empty "ghost" frames sit past each end so the centre always has neighbours both sides (never snap targets).
+  // Tapping any Short slides it to the middle and opens it in the pop-up player.
+  const coverflow = (strip, onCentre) => {
+    const ghost = () => Object.assign(document.createElement("div"), { className: "ghost", ariaHidden: "true" });
+    strip.prepend(ghost(), ghost()); strip.append(ghost(), ghost());
+    const tiles = () => [...strip.children], real = () => tiles().filter(t => !t.classList.contains("ghost"));
+    const centreOn = (t, behavior = "instant") => strip.scrollBy({ left: t.offsetLeft + t.offsetWidth / 2 - (strip.scrollLeft + strip.clientWidth / 2), behavior });
+    const btns = strip.closest("section").querySelectorAll(".pg");
+    let centre, settle;
+    const paint = () => {
+      const mid = strip.scrollLeft + strip.clientWidth / 2;
+      let best = Infinity;
+      // visible size falls off with distance; each tile is placed so the visible gap to its neighbour stays GAP px
+      const tw = real()[0].offsetWidth, W = tw + 12, GAP = 10;
+      const look = x => ({ rot: Math.min(x * 16, 36), s: 1 - Math.min(x, 3) * .07 });
+      const at = x => { let p = 0; for (let i = 0; i < 24; i++) { const k = look((i + .5) * x / 24); p += (x / 24) * (tw * k.s * Math.cos(k.rot * Math.PI / 180) + GAP); } return p; };
+      tiles().forEach(t => {
+        const d = (t.offsetLeft + t.offsetWidth / 2 - mid) / W, a = Math.abs(d), k = look(a);
+        t.style.transform = `translateX(${Math.sign(d) * at(a) - d * W}px) rotateY(${-Math.sign(d) * k.rot}deg) scale(${k.s})`;
+        t.style.filter = `brightness(${1 - Math.min(a, 2) * .2})`;
+        t.style.zIndex = 10 - Math.round(a);
+        t.classList.toggle("side", a > .5);
+        if (!t.classList.contains("ghost") && a < best) { best = a; centre = t; }
+      });
+      const r = real(); btns[0].disabled = centre === r[0]; btns[1].disabled = centre === r.at(-1);
+    };
+    let raf; strip.addEventListener("scroll", () => {
+      cancelAnimationFrame(raf); raf = requestAnimationFrame(paint);
+      clearTimeout(settle); settle = setTimeout(() => { strip.centre = centre; onCentre(centre); }, 120);
+    }, { passive: true });
+    addEventListener("resize", () => { centreOn(strip.centre || real()[0]); paint(); });
+    centreOn(real()[0]); paint(); strip.centre = centre;
+    strip.addEventListener("click", e => {
+      const t = e.target.closest(".shorts > *");
+      if (!t?.classList.contains("side") || t.classList.contains("ghost")) return;
+      e.preventDefault(); e.stopPropagation();
+      if (t.video && strip.pop) strip.pop(t); // a side Short slides to the middle and opens, like the long-form row
+      else strip.glideTo?.(t);
+    }, true);
+  };
+
   document.querySelectorAll(".shorts[data-src]").forEach(async strip => {
     const yt = strip.lastElementChild; yt.hidden = true;
     strip.prepend(...Array.from({ length: 4 }, () => Object.assign(document.createElement("figure"), { className: "vid skel-tile", innerHTML: '<div class="thumb skel"></div><div class="skel skel-line"></div>' })));
@@ -122,71 +330,26 @@ const BUILD = ME.search; // "?v=..." from the page's own <script> tag, passed on
       list = list.slice(0, 7);
     }
     catch { strip.closest("section").hidden = true; return; }
-    let active = null;
-    const stop = fig => { fig.firstChild.replaceWith(fig.thumbBtn); if (active === fig) active = null; };
-    // no YouTube UI: controls=0, captions forced off, our own layer on top (click = pause/play, no on-screen icon, Galaxi's call) plus a mute button,
-    // both driven through YouTube's postMessage API. The iframe is taller than its box (CSS) so the title bar and logo
-    // YouTube always draws at its top/bottom edges get cropped off. Looping is done here: loop=1 needs a playlist,
-    // which brings back prev/next buttons.
-    const speaker = q => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/>${q ? '<path d="m16 9.5 5 5m0-5-5 5"/>' : '<path d="M16 9a4.5 4.5 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>'}</svg>`;
-    const embed = (fig, muted) => {
-      if (active && active !== fig) stop(active);
-      const v = fig.video, w = document.createElement("div"); w.className = "sp skel";
-      const f = document.createElement("iframe");
-      f.src = `https://www.youtube-nocookie.com/embed/${v.id}?autoplay=1&playsinline=1&controls=0&disablekb=1&cc_load_policy=0&iv_load_policy=3&rel=0&enablejsapi=1` + (muted ? "&mute=1" : "");
-      f.title = v.title; f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen"; f.tabIndex = -1;
-      f.style.opacity = 0; f.style.transition = "opacity .3s ease";
-      const post = msg => f.contentWindow?.postMessage(JSON.stringify(msg), "*");
-      const send = (func, args = []) => post({ event: "command", func, args, id: v.id });
-      let paused = false, quiet = muted;
-      const pause = document.createElement("button"); pause.className = "shield"; pause.setAttribute("aria-label", "Pause: " + v.title);
-      pause.onclick = () => {
-        paused = !paused; send(paused ? "pauseVideo" : "playVideo");
-        pause.setAttribute("aria-label", (paused ? "Play: " : "Pause: ") + v.title);
-      };
-      const mute = document.createElement("button"); mute.className = "mute";
-      const draw = () => { mute.innerHTML = speaker(quiet); mute.setAttribute("aria-label", quiet ? "Unmute" : "Mute"); };
-      mute.onclick = () => { quiet = !quiet; send(quiet ? "mute" : "unMute"); draw(); };
-      draw();
-      // the captions module loads when playback starts, so switch it off on every "playing" report too
-      const hear = e => {
-        if (!f.isConnected) return removeEventListener("message", hear);
-        if (e.source !== f.contentWindow) return;
-        try {
-          const st = JSON.parse(e.data).info?.playerState;
-          if (st === 1) { send("unloadModule", ["captions"]); show(); }
-          if (st === 0) { send("seekTo", [0, true]); send("playVideo"); } // ended: loop
-        } catch {}
-      };
-      addEventListener("message", hear);
-      // stay behind the shimmer until YouTube reports "playing", so its own loading screen (thumbnail + icon) never shows;
-      // 8s fallback in case the player never starts
-      const show = () => { f.style.opacity = 1; w.classList.remove("skel"); };
-      f.onload = () => { post({ event: "listening", id: v.id }); send("unloadModule", ["captions"]); setTimeout(show, 8000); };
-      w.append(f, pause, mute);
-      fig.firstChild.replaceWith(w); active = fig;
-    };
-    let first;
-    const seen = new IntersectionObserver(es => es.forEach(e => {
-      const fig = e.target, on = fig.querySelector("iframe");
-      if (!e.isIntersecting && on) stop(fig);
-      else if (e.isIntersecting && fig === first && !active && !calm) embed(fig, true);
-    }), { threshold: .6 });
+    // a click opens the Short in the pop-up player, same as the long-form videos (no muted previews)
+    const pop = strip.pop = fig => { strip.glideTo?.(fig); lightbox(fig.video, fig.thumbBtn, true); };
     strip.querySelectorAll(".skel-tile").forEach(t => t.remove());
     strip.prepend(...list.map(v => {
       const fig = document.createElement("figure"); fig.className = "vid"; fig.video = v;
       const cap = caption(v.title.replace(/\s*#\S+/g, ""), v); // hashtags are for YouTube search, not the tile
-      const b = thumb(fig); b.onclick = () => embed(fig, false);
-      fig.thumbBtn = b; fig.append(b, cap); seen.observe(fig);
+      const b = thumb(fig); b.onclick = () => pop(fig);
+      fig.thumbBtn = b; fig.append(b, cap);
       return fig;
     }));
-    first = strip.firstElementChild;
     yt.hidden = false;
     // < > page by one view's width (4 on desktop); swiping/trackpad scroll still works, the snap keeps pages aligned
     const btns = strip.closest("section").querySelectorAll(".pg");
     const edge = () => { const end = strip.scrollWidth - strip.clientWidth - 2; btns[0].disabled = strip.scrollLeft <= 2; btns[1].disabled = strip.scrollLeft >= end; };
-    btns.forEach(b => b.onclick = () => strip.scrollBy({ left: b.dataset.dir * (strip.clientWidth + 12), behavior: calm ? "instant" : "smooth" }));
+    const flow = strip.classList.contains("coverflow");
+    const step = () => flow ? strip.firstElementChild.offsetWidth + parseFloat(getComputedStyle(strip).columnGap) : strip.clientWidth + 12;
+    btns.forEach(b => b.onclick = () => flow && strip.glide ? strip.glide(+b.dataset.dir) : strip.scrollBy({ left: b.dataset.dir * step(), behavior: calm ? "instant" : "smooth" }));
     strip.addEventListener("scroll", edge, { passive: true }); edge();
+    swipe(strip, flow ? step : () => strip.firstElementChild.offsetWidth + 12);
+    if (flow) coverflow(strip, () => {});
   });
 
   document.querySelectorAll(".grid[data-src]").forEach(async grid => {
@@ -214,7 +377,7 @@ const BUILD = ME.search; // "?v=..." from the page's own <script> tag, passed on
         grid.expanded = !grid.expanded;
         if (!grid.expanded && current) { // Show less also closes whatever video is playing, in any box
           const g = current.parentElement;
-          current.classList.remove("open"); current.firstChild.replaceWith(thumb(current)); current = null;
+          shut(current); current = null;
           if (g !== grid) layout(g);
         }
         layout(grid);
@@ -239,6 +402,36 @@ const BUILD = ME.search; // "?v=..." from the page's own <script> tag, passed on
     }
     layout(grid);
     addEventListener("resize", () => layout(grid));
+    swipe(grid, () => (grid.tiles.find(t => !t.classList.contains("open"))?.offsetWidth || 0) + 12);
+    if (grid.classList.contains("rail")) { // rail: same depth look as the Shorts wheel (side cards shrink, dim and tilt away)
+      // two empty frames past each end, like the Shorts wheel, so the centre card always has neighbours (never snap targets)
+      const ghost = () => Object.assign(document.createElement("div"), { className: "ghost", ariaHidden: "true" });
+      const yt = Object.assign(document.createElement("a"), { className: "rail-yt", href: "https://www.youtube.com/@GalaxiHD/videos", target: "_blank", rel: "noopener" });
+      yt.innerHTML = '<svg class="yt-play" viewBox="0 0 28 20" aria-hidden="true"><rect width="28" height="20" rx="6"/><path d="M11.5 6 18.5 10l-7 4z"/></svg><b>More videos</b><i>Watch on YouTube</i>';
+      grid.prepend(ghost(), ghost()); grid.append(yt, ghost(), ghost());
+      const paint = () => {
+        const flat = getComputedStyle(grid).display !== "flex";
+        if (!flat && grid.querySelector(".open")) return; // the open video's own animation owns the transforms
+        const mid = grid.scrollLeft + grid.clientWidth / 2;
+        [...grid.children].forEach(t => {
+          if (flat) { t.style.transform = t.style.filter = ""; return; }
+          const d = (t.offsetLeft + t.offsetWidth / 2 - mid) / (t.offsetWidth + 12), a = Math.min(Math.abs(d), 2);
+          t.style.transform = `rotateY(${-Math.sign(d) * Math.min(a * 14, 22)}deg) scale(${1 - a * .08})`;
+          t.style.filter = `brightness(${1 - a * .25})`;
+        });
+      };
+      let raf; grid.addEventListener("scroll", () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(paint); }, { passive: true });
+      // < > step one card, same as the Shorts wheel; the first video starts in the centre
+      const btns = grid.closest("section").querySelectorAll(".pg"), card = () => grid.tiles.find(t => !t.classList.contains("open"));
+      const off = t => t.offsetLeft + t.offsetWidth / 2 - (grid.scrollLeft + grid.clientWidth / 2); // a card's distance from the centre
+      let middle = grid.tiles[0]; // the card in the centre: a resize changes card widths, so put it back there
+      grid.addEventListener("scroll", () => middle = [...grid.tiles, yt].reduce((a, b) => Math.abs(off(b)) < Math.abs(off(a)) ? b : a), { passive: true });
+      addEventListener("resize", () => { if (!grid.querySelector(".open")) grid.scrollLeft += off(middle); paint(); }); paint(); grid.repaint = paint;
+      const edge = () => { btns[0] && (btns[0].disabled = off(grid.tiles[0]) >= -2); btns[1] && (btns[1].disabled = off(yt) <= 2); };
+      btns.forEach(b => b.onclick = () => grid.glide(+b.dataset.dir));
+      grid.addEventListener("scroll", edge, { passive: true }); addEventListener("resize", edge);
+      grid.scrollLeft += grid.tiles[0].offsetLeft + grid.tiles[0].offsetWidth / 2 - (grid.scrollLeft + grid.clientWidth / 2); paint(); edge();
+    }
   });
 })();
 
@@ -253,7 +446,7 @@ const BUILD = ME.search; // "?v=..." from the page's own <script> tag, passed on
   panel.addEventListener("click", e => { const a = e.target.closest("a"); if (a && !a.classList.contains("sec")) set(false); }); // a page link closes it, a section link keeps it open
   document.addEventListener("click", e => { if (phone.matches && isOpen() && !panel.contains(e.target) && !btn.contains(e.target)) set(false); });
   document.addEventListener("keydown", e => { if (e.key === "Escape" && phone.matches && isOpen()) { set(false); btn.focus(); } });
-  phone.addEventListener("change", () => { if (phone.matches) root.classList.remove("menu-open"); });
+  phone.addEventListener("change", () => { if (phone.matches) set(false); });
 })();
 
 
@@ -264,7 +457,7 @@ const BUILD = ME.search; // "?v=..." from the page's own <script> tag, passed on
   if (!fine && calm) return;
   const base = ROOT + "assets/";
   const star = new Image(); star.src = base + "cursor-star.png"; star.alt = ""; star.id = "cursor";
-  if (fine) { document.body.append(star); document.documentElement.classList.add("star-cursor"); }
+  if (fine) { document.body.append(star); star.onload = () => document.documentElement.classList.add("star-cursor"); }
 
   const c = document.getElementById("fx"), x = c.getContext("2d");
   const sprites = ["star-s", "star-s", "star-s", "star-m"].map(n => Object.assign(new Image(), { src: base + n + ".png" }));
@@ -302,8 +495,14 @@ const BUILD = ME.search; // "?v=..." from the page's own <script> tag, passed on
   }
   // fade out over the YouTube player and when leaving the window: a cross-origin iframe never reports the mouse
   // position, so the star can't follow inside it; the player shows the normal cursor instead
-  document.addEventListener("mouseout", e => {
-    if (!e.relatedTarget || e.relatedTarget.tagName === "IFRAME") { star.classList.remove("on"); px = py = -99; }
+  const off = () => { star.classList.remove("on"); px = py = -99; };
+  document.addEventListener("mouseout", e => { if (!e.relatedTarget || e.relatedTarget.tagName === "IFRAME") off(); });
+  document.addEventListener("pointerover", e => { if (e.target.tagName === "IFRAME") off(); });
+  // a player can also grow in under a still mouse (the pop-up player), where no mouse event fires at all:
+  // check what's under the star whenever the page asks
+  addEventListener("star-check", () => {
+    const [sx, sy] = (star.style.translate || "").split(" ").map(parseFloat);
+    if (star.classList.contains("on") && document.elementFromPoint(sx, sy)?.tagName === "IFRAME") off();
   });
 
   function tick() {
@@ -329,6 +528,25 @@ document.querySelectorAll("[data-count]").forEach(async el => {
   } catch {}
 });
 
+// count-up shared by the view and subscriber numbers. An inline number is held at its final width while it counts
+// (centred), so the label and the chips beside it never move; the width is released at the end for resizes
+const countUp = (el, from, to, ms, draw) => {
+  cancelAnimationFrame(el.rolling);
+  el.style.display = el.style.minWidth = el.style.textAlign = "";
+  if (getComputedStyle(el).display === "inline") {
+    draw(to);
+    Object.assign(el.style, { minWidth: el.getBoundingClientRect().width + "px", display: "inline-block", textAlign: "center" });
+  }
+  draw(from);
+  const t0 = performance.now(), f = t => {
+    const k = Math.min(1, Math.max(0, (t - t0) / ms));
+    if (k === 1) el.style.display = el.style.minWidth = el.style.textAlign = "";
+    draw(Math.round(from + (to - from) * (1 - (1 - k) ** 3)));
+    if (k < 1) el.rolling = requestAnimationFrame(f);
+  };
+  el.rolling = requestAnimationFrame(f);
+};
+
 // headline view numbers from stats.json (update_videos.py, refreshed every 30 min): data-key picks the figure. 3 significant
 // figures rounded down (1.14M, 11.4M, 114M) so it never overstates; the big one rolls up from 0 when it first scrolls
 // into view and hovering its tile shows the exact total. data-plain = just the short figure, no roll or hover.
@@ -342,18 +560,26 @@ document.querySelectorAll("[data-stat]").forEach(async el => {
     return (Math.floor(v * p) / p).toFixed(dp) + u; // toFixed keeps the trailing zero: 8.30M, not 8.3M
   };
   if ("plain" in el.dataset) return el.textContent = short(n);
+  // while counting, keep the final unit and decimals (0.0M up to 11.8M), not K then M
+  const [d, u] = n >= 1e9 ? [1e9, "B"] : n >= 1e6 ? [1e6, "M"] : n >= 1e3 ? [1e3, "K"] : [1, ""];
+  const dp = d === 1 ? 0 : n / d < 10 ? 2 : n / d < 100 ? 1 : 0, fixed = x => (Math.floor(x / d * 10 ** dp) / 10 ** dp).toFixed(dp) + u;
   let hover = false, now = n; const tile = el.closest(".stats > div") || el.parentElement;
-  const draw = x => { now = x; el.textContent = hover ? x.toLocaleString("en") : short(x); };
+  const draw = x => { now = x; el.textContent = hover ? x.toLocaleString("en") : fixed(x); };
   tile.addEventListener("mouseenter", () => { hover = true; draw(now); });
   tile.addEventListener("mouseleave", () => { hover = false; draw(now); });
   tile.title = n.toLocaleString("en") + " views";
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return draw(n);
   new IntersectionObserver(([e], o) => {
     if (!e.isIntersecting) return; o.disconnect();
-    const t0 = performance.now(), f = t => { const k = Math.min(1, (t - t0) / 2000); draw(Math.round(n * (1 - (1 - k) ** 3))); if (k < 1) requestAnimationFrame(f); };
-    requestAnimationFrame(f);
+    countUp(el, 0, n, 2000, draw);
   }).observe(el);
 });
+
+// a star sprite that fails to load (a dropped request) would show as a broken-image box: retry it once, then drop it
+const keepStar = img => { img.onerror = () => {
+  if (img.dataset.retry) return img.remove();
+  img.dataset.retry = 1; setTimeout(() => img.src = img.src.split("?")[0] + "?retry", 400);
+}; return img; };
 
 // Minecraft-style night sky: pixel star sprites at random spots, spaced out so they rarely overlap,
 // each twinkling on its own slow clock. Positions are in % so they survive window resizes.
@@ -368,7 +594,7 @@ document.querySelectorAll("[data-stat]").forEach(async el => {
     const x = Math.random() * W, y = Math.random() * H;
     if (placed.some(p => (p.x - x) ** 2 + (p.y - y) ** 2 < gap * gap)) continue; // keep stars apart
     placed.push({ x, y });
-    const [name, px] = pick(), img = new Image();
+    const [name, px] = pick(), img = keepStar(new Image());
     img.src = base + name + ".png"; img.alt = "";
     img.width = img.height = px * 3; // 3x nearest-neighbour
     img.style.cssText = `left:${x / W * 100}%;top:${y / H * 100}%;--o:${(.5 + Math.random() * .5).toFixed(2)};--d:${(2.5 + Math.random() * 4).toFixed(1)}s;--delay:-${(Math.random() * 6).toFixed(1)}s`;
@@ -381,7 +607,7 @@ document.querySelectorAll(".discord.galaxi").forEach(bar => {
   const base = ROOT + "assets/discord/";
   const sky = document.createElement("span"); sky.className = "gx-sky"; sky.setAttribute("aria-hidden", "true");
   for (let i = 0; i < 9; i++) {
-    const [name, px] = [["star-s", 3], ["star-s", 3], ["star-m", 5], ["star-l", 7]][i % 4], img = new Image();
+    const [name, px] = [["star-s", 3], ["star-s", 3], ["star-m", 5], ["star-l", 7]][i % 4], img = keepStar(new Image());
     img.src = base + name + "-gold.png"; img.alt = ""; img.width = img.height = px * 3;
     img.style.cssText = `left:${(i + .2 + Math.random() * .6) / 9 * 100}%;top:${10 + Math.random() * 70}%;--o:${(.45 + Math.random() * .4).toFixed(2)};--d:${(2.5 + Math.random() * 4).toFixed(1)}s;--delay:-${(Math.random() * 6).toFixed(1)}s`;
     sky.append(img);
@@ -399,6 +625,7 @@ document.querySelectorAll(".glass").forEach(card => card.addEventListener("point
 document.querySelectorAll(".brand-row").forEach(row => {
   if (row.scrollWidth <= row.parentElement.clientWidth) return;
   row.append(...[...row.children].map(li => Object.assign(li.cloneNode(true), { ariaHidden: "true" })));
+  row.querySelectorAll("[aria-hidden] a").forEach(a => a.tabIndex = -1); // hidden copies: out of the tab order too
   row.classList.add("scroll");
 });
 
@@ -434,43 +661,38 @@ document.querySelectorAll(".creators").forEach(ul => {
 });
 
 // live subscriber count (socialcounts.org estimate, no key needed). Rolls up from 0 the first time it's on screen,
-// then polls every 15s and only ever rolls UP while you watch. Coming back to the tab (or reloading) shows the
-// accurate number even if it dropped. If the API is down the static "32K+" stays.
+// towards the number written in the page until the estimate arrives, then polls every 15s and only ever rolls UP while
+// you watch. Coming back to the tab (or reloading) shows the accurate number even if it dropped. If the API is down the
+// static "35K+" stays.
 document.querySelectorAll("[data-live]").forEach(el => {
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  // 32.2K / 322K / 3.2M / 32M (one decimal under 100K and under 10M), rounded down so it never overstates; hovering shows the exact estimate
-  const short = n => {
-    const [d, u] = n >= 1e6 ? [1e6, "M"] : n >= 1e3 ? [1e3, "K"] : [1, ""], v = n / d, p = v < (u === "M" ? 10 : 100) && d > 1 ? 10 : 1;
-    return Math.floor(v * p) / p + u;
+  const written = el.textContent, base = parseFloat(written) * (/M/.test(written) ? 1e6 : /K/.test(written) ? 1e3 : 1);
+  // 32.0K / 322K / 3.2M / 32M (one decimal under 100K and under 10M), rounded down so it never overstates; hovering shows the exact estimate
+  const fixed = n => {
+    const [d, u] = n >= 1e6 ? [1e6, "M"] : n >= 1e3 ? [1e3, "K"] : [1, ""], dp = d > 1 && n / d < (u === "M" ? 10 : 100) ? 1 : 0;
+    return x => (Math.floor(x / d * 10 ** dp) / 10 ** dp).toFixed(dp) + u;
   };
-  let shown = 0, raf, seen = false, pending = 0, hover = false;
-  const fmt = n => hover ? n.toLocaleString("en") : short(n);
-  el.parentElement.addEventListener("mouseenter", () => { hover = true; if (shown) el.textContent = fmt(shown); });
-  el.parentElement.addEventListener("mouseleave", () => { hover = false; if (shown) el.textContent = fmt(shown); });
-  const set = n => { cancelAnimationFrame(raf); shown = n; el.textContent = fmt(n); };
-  const roll = (to, ms) => {
-    if (calm) return set(to);
-    cancelAnimationFrame(raf);
-    const from = shown, t0 = performance.now();
-    const f = now => {
-      const k = Math.min(1, (now - t0) / ms);
-      shown = Math.round(from + (to - from) * (1 - (1 - k) ** 3)); el.textContent = fmt(shown);
-      if (k < 1) raf = requestAnimationFrame(f);
-    };
-    raf = requestAnimationFrame(f);
-  };
-  const show = (n, accurate) => {
-    if (!seen) return pending = n; // wait until it scrolls into view so the first roll-up is actually seen
-    if (!shown) roll(n, 1800); else if (n > shown) roll(n, 1200); else if (accurate) set(n);
+  let shown = 0, goal = 0, live = 0, seen = false, hover = false;
+  const text = (n, short) => hover ? n.toLocaleString("en") : short(n);
+  const hovering = on => { hover = on; if (live) el.textContent = text(shown, fixed(goal)); };
+  el.parentElement.addEventListener("mouseenter", () => hovering(true));
+  el.parentElement.addEventListener("mouseleave", () => hovering(false));
+  const go = (to, ms) => {
+    const short = fixed(goal = to);
+    const draw = x => { shown = x; el.textContent = !live && x === to ? written : text(x, short); };
+    if (calm) { cancelAnimationFrame(el.rolling); return draw(to); }
+    countUp(el, shown, to, ms, draw);
   };
   const update = async accurate => {
     try {
       const r = await fetch(`https://api.socialcounts.org/youtube-live-subscriber-count/${el.dataset.live}`);
       const n = (await r.json()).counters.estimation.subscriberCount;
-      if (n > 0) show(n, accurate);
+      if (!(n > 0)) return;
+      const first = !live; live = n;
+      if (seen && (first || n > goal || (accurate && n !== goal))) go(n, 1200);
     } catch {}
   };
-  new IntersectionObserver(([e], o) => { if (e.isIntersecting) { seen = true; o.disconnect(); if (pending) show(pending); } }).observe(el);
+  new IntersectionObserver(([e], o) => { if (e.isIntersecting) { seen = true; o.disconnect(); if (!calm || live) go(live || base, 2000); } }).observe(el);
   update(true);
   setInterval(() => { if (!document.hidden) update(false); }, 15000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) update(true); });
@@ -486,6 +708,7 @@ document.querySelectorAll("[data-live]").forEach(el => {
   for (const a of artists) {
     const group = document.createElement("div"); group.className = "artist";
     const h = document.createElement("h3");
+    h.setAttribute("aria-level", "2"); // directly under the page h1
     const credit = document.createElement(urls[a.platform] ? "a" : "span");
     if (urls[a.platform]) { credit.href = urls[a.platform] + a.handle; credit.target = "_blank"; credit.rel = "noopener"; }
     if (document.getElementById("i-" + a.platform)) credit.innerHTML = `<svg aria-hidden="true"><use href="#i-${a.platform}"/></svg>`;
@@ -497,7 +720,10 @@ document.querySelectorAll("[data-live]").forEach(el => {
     const wall = document.createElement("div"); wall.className = "fanart";
     wall.pieces = [...starred, ...a.images.filter(s => !starred.includes(s))].map(src => {
       const link = document.createElement("a"), img = document.createElement("img");
-      link.href = "../" + src; img.src = "../" + src; img.loading = "lazy"; img.alt = `Fanart by @${a.handle}`;
+      img.decoding = "async";
+      link.href = "../" + src;
+      img.onerror = () => { img.onerror = null; img.src = link.href; }; // no thumbnail yet (brand new art): the full picture
+      img.src = "../" + src.replace("assets/fanart/", "assets/fanart-thumbs/") + ".webp"; img.loading = "lazy"; img.alt = `Fanart by @${a.handle}`;
       img.onload = () => { if (img.naturalWidth < 400) img.classList.add("tiny"); }; // small pixel art: keep pixels sharp when scaled up
       if (starred.includes(src)) link.className = "starred";
       link.append(img); return link;
@@ -537,10 +763,11 @@ document.querySelectorAll("[data-live]").forEach(el => {
     if (!link) return;
     e.preventDefault();
     if (lb.open) return;
-    thumb = link.querySelector("img");
-    big.src = thumb.currentSrc; big.alt = thumb.alt; big.classList.toggle("tiny", thumb.classList.contains("tiny"));
+    const t = thumb = link.querySelector("img");
+    big.src = link.href; big.alt = thumb.alt; big.classList.toggle("tiny", thumb.classList.contains("tiny"));
     lb.querySelector(".lb-fav").hidden = !link.classList.contains("starred");
     await big.decode().catch(() => {});
+    if (thumb !== t || lb.open) return; // clicked another piece while this one was loading
     lb.classList.add("dim"); lb.showModal();
     lb.append(...topLayer()); // star cursor + its sparkle trail ride above the blur
     lb.offsetWidth; lb.classList.remove("dim"); // fade the dim + blur in

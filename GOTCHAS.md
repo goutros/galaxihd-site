@@ -1,2 +1,7 @@
 - Changed style.css or site.js? Bump the ?v= on every page (index, hire, privacy, portfolio...), or returning visitors keep the cached old file (2026-11-30: Shockbyte banner drew at 2560px and broke the layout).
 - Never remove the `google-site-verification` meta tag from index.html: it keeps Search Console (teamgalaxihd@, verified 2026-12-04) verified. New public page? Add it to sitemap.xml too.
+- Star sprites are ~130 separate <img> requests; a dropped request (the local python server resets connections under load) shows Chrome's broken-image box. keepStar() in site.js retries once, then removes the star.
+- Carousel ghost frames must never copy a card's px height: the card is stretched to the ghost, so the height ratchets up and stays tall after a resize. Ghosts use align-self: stretch.
+- Under 800px the menu button floats (fixed 12-60px) over the page top. The header card's avatar sits in that corner, so .hero gets margin-top: 52px at every width < 800px, not only phones (561-640 and 700-799 overlapped). Test widths with hidden iframes, the pane resets sizes.
+- Testing the avatar mining egg in a browser starts the boss music out loud: don't trigger it in an automated check without muting first (`AudioContext.prototype.resume` stubbed, or close the tab straight after). (2026-12-12)
+- `.pill` sets `white-space: nowrap` further down style.css, so a wrap override needs `.pill.tier-go`, not `.tier-go`. (2026-12-12)

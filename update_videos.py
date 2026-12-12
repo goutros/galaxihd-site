@@ -5,6 +5,7 @@ ponytail: YouTube RSS returns the newest 15 videos per feed, so videos.json hold
 long-forms. clients.json accumulates, so older client videos stay once found; all their view counts
 refresh every run from each watch page (a failed read keeps the last known count).
 """
+import http.client
 import json
 import re
 import time
@@ -27,7 +28,7 @@ def longforms(channel_id, kind="UULF"):
         try:
             root = ET.fromstring(urllib.request.urlopen(url, timeout=30).read())
             break
-        except urllib.error.HTTPError:
+        except (OSError, ET.ParseError, http.client.HTTPException):  # OSError covers HTTPError, URLError and timeouts
             if attempt == 7:
                 raise
             time.sleep(10)
@@ -45,7 +46,7 @@ def feed(channel_id, kind="UULF"):
     """longforms() as a list, or None if YouTube's feed stays down: that part keeps yesterday's file, the rest still runs."""
     try:
         return list(longforms(channel_id, kind))
-    except urllib.error.HTTPError:
+    except (OSError, ET.ParseError, http.client.HTTPException):
         return None
 
 
