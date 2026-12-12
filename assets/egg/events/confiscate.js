@@ -55,14 +55,12 @@
 
     const h = text => ({ text, at: () => { if (heal) fx.foeHeal(heal); } }); // his heal (green +n above his head) shows as he reacts, once the eating's done
     fx.lines([
-      one(`Is that ${an} ${name}?`, `Ooh. ${name}.`, `Nice ${name} you got there.`),
-      { text: one("Mine now.", "I'll take that.", "Confiscated."), at: pull },
-      { text: "Gobble Gobble!", sound: V.gobblegobble, at: eat },
-      name === "Energy Drink" ? one([h("I'm not addicted."), "YOU'RE the one who's addicted."], [h("I'm not addicted,"), "YOU'RE addicted."])
-        : name === "Golden Carrot" ? one([h("Best food in the game."), "I'm not sharing."], [h("Golden Carrot."), "Peak food. Sorry."])
-        : one([h("Needs salt."), "...You're welcome."], [h("Mm."), "That was supposed to be YOUR healing, huh?"], [h("Tastes like a nerd's inventory.")]),
+      GALAXI_TALK.events.confiscate.ask(an, name),
+      { text: GALAXI_TALK.events.confiscate.mine, at: pull },
+      { ...GALAXI_TALK.events.confiscate.gobble, at: eat },
+      GALAXI_TALK.events.confiscate.react(name, h),
     ]);
-    fx.flavor(`* Galaxi took your ${name} and ${verb} it with his mouth wide open.`);
+    fx.flavor(GALAXI_TALK.events.confiscate.flavor(name, verb));
     fx.draw(c => { if (phase !== "held") return; c.save(); label(c, holdX(c), HOLD[1], left, "right"); c.restore(); }); // held up by his face while he says "Mine now."
   },
 };

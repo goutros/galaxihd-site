@@ -7,10 +7,8 @@
   start(ctx, fx) {
     const BOSS = window.GALAXI_BOSS, BPM = BOSS.musicBpm || 145, B0 = BOSS.musicBeat0 || 0, BEAT = 60000 / BPM, WINDOW = 120, BAR = 4; // on the music's beat (0.41s); press within 120ms either side of the 4th
     const DOLLAR = ["..yyyy..", ".yyyyyy.", "yyykyyyy", "yykkkkyy", "yykyyyyy", "yykkkkyy", "yyyyykyy", "yykkkkyy", ".yykyyy.", "..yyyy.."]; // the yellow $ (k = cut-out)
-    fx.lines(one(["Wait, this next part isn't ad friendly.", "So you're gonna have to bleep yourself.", "Every fourth beat. Don't miss."], // draft
-      ["Uh oh. YouTube's watching.", "Bleep yourself on the beat, okay?", "Every fourth one. Z, Enter, whatever."], // draft
-      ["This attack is getting demonetized...", "Unless you bleep it.", "On the fourth beat. Keep up."])); // draft
-    fx.flavor(one("* You bleeped yourself on beat. Mostly.", "* The attack was censored for advertisers.", "* Your heart kept the beat. YouTube was not impressed.")); // draft
+    fx.lines(GALAXI_TALK.events.demonetized.lines); // draft
+    fx.flavor(GALAXI_TALK.events.demonetized.flavor); // draft
     let A = null, pops = [], bar = 0, called = -1e9; // pops: [{ x, y, t, big }] the heartbeat copies; bar: ms the censor bar has left
     fx.during(a => { A = a; let t = 0, last = null, n = 0, judged = -1;
       a.bullet({ x: 0, y: 0, w: 1, h: 1, damage: 0, clip: false, draw() {},
@@ -20,7 +18,7 @@
           if (a.tapped("z")) { const near = ph < .5 ? fl : fl + 1, id = ph < .5 ? n : n + 1; // the nearest beat to the press
             if (q(near) === BAR - 1 && id >= BAR * 2 && (ph < .5 ? ph : 1 - ph) * BEAT <= WINDOW && judged < id) { judged = id; bar = 380; a.play("assets/egg/sfx/bleep.mp3", .35); } } // on the 4th: bleeped
           if (q(fl) === BAR - 1 && n >= BAR * 2 && judged < n && ph * BEAT > WINDOW) { judged = n; a.damage(1); // missed the bleep
-            if (t - called > 3000) { called = t; a.say(one("You missed the bleep!", "BLEEP! You had one job!", "That's not ad friendly!"), 1200); } } // draft
+            if (t - called > 3000) { called = t; a.say(GALAXI_TALK.events.demonetized.missed, 1200); } } // draft
           pops.forEach(p => p.t += dt); pops = pops.filter(p => p.t < 350); bar = Math.max(0, bar - dt); } });
     });
     fx.draw((c, ms) => {

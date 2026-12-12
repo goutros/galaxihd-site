@@ -6,7 +6,7 @@
   can(ctx) { return ctx.attack !== "mario" && ctx.attack !== "lorem"; },
   start(ctx, fx) {
     let now = 0, tearAt = -1;
-    fx.flavor(one("* That Game Over was fake. Galaxi healed 10 HP while you panicked.", "* Fake Game Over. Galaxi used the screen time to heal 10 HP.", "* You did not die. Galaxi did heal 10 HP, though."));
+    fx.flavor(GALAXI_TALK.events.fakeover.flavor);
     fx.draw((c, ms) => { // glitch tear: the GAME OVER screen rips away in black bars over the fight
       now = ms;
       if (tearAt < 0 || ms - tearAt > 450) return;
@@ -26,7 +26,7 @@
         fx.fakeDeath(5800); // the real thing for ~1.4s past the retry hints, then it tears
         a.after(1, () => { // timers are frozen during the pause, so this fires when it ends
           tearAt = now; a.soul.inv = 900; // the bullets that were on the heart can't hit it on the first frames
-          a.say(one("...psych.", "Gotcha.", "You should've seen your face."), 2200);
+          a.say(GALAXI_TALK.events.fakeover.psych, 2200);
           fx.foeHeal(10);
         });
       });

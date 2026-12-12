@@ -77,8 +77,8 @@
 
       // ---- WAIT (3 times): it responds, then a short lag-spike attack (stars that freeze, then drop) ----
       function waitAttack() {
-        fx.flavor(one("* GalaxiUT.exe recovered. Mostly.", "* The lag spike passed. Galaxi is fine. Probably.", "* Galaxi stopped buffering."));
-        a.resize(260, 170); a.say(one("Oh. There we go.", "Back. Did you miss me?", "Sorry. Buffering."), 1600);
+        fx.flavor(GALAXI_TALK.events.crash.waitFlavor);
+        a.resize(260, 170); a.say(GALAXI_TALK.events.crash.waitSay, 1600);
         for (let i = 0; i < 6; i++) a.after(900 + i * 650, () => { const B = a.box; let t = 0;
           a.bullet({ x: Math.max(B.left + 10, Math.min(B.right - 10, a.soul.x + a.random(-24, 24))), y: B.top - 14, w: 15, h: 15, image: "star", spin: .08, damage: 3, tell: true,
             update(b, dt) { t += dt; const phase = t % 760; b.tell = phase < 360; b.vy = phase < 360 ? 0 : 6.5; if (b.y > B.bottom + 20) b.dead = true; } }); });
@@ -88,17 +88,17 @@
       // ---- CLOSE: he reboots as SANS: the genocide intro, the genocide opener, "huh." ----
       function reboot() {
         fx.foe.flags.sans = true; a.setSprite("assets/egg/galaxi-sans.png");
-        fx.flavor("* You feel like you're going to have a bad time."); // (SANS's own line)
+        fx.flavor(GALAXI_TALK.events.crash.sansFlavor); // (SANS's own line)
         a.resize(160, 160);
         // a line ending in "-" is cut off: it's only up a moment once typed
         const lines = (list, then) => { let at = 400; for (const l of list) { const cut = l.endsWith("-"), ms = 900 + l.length * 33; a.after(at, () => a.say(l, cut ? 120 : 900, false, SANS)); at += cut ? l.length * 33 + 120 : ms + 250; } a.after(at, then); };
-        lines(["it's a beautiful day outside.", "birds are singing, flowers are blooming...", "on days like these, kids like you...", "Should be burning in hell."], () => {
+        lines(GALAXI_TALK.events.crash.sansIntro, () => {
           window.GALAXI_BOSS.attacks.sansopener(Object.create(a, { end: { value: () => {
             // Galaxi snaps out of it for a moment (his own sprite, still SANS's voice and font: Galaxi's lines), then it pulls him back under
             a.setSprite(window.GALAXI_BOSS.sprite);
-            lines(["huh...", "wait, that wasn't my move", "what was that", "sorry I'm back now-"], () => {
+            lines(GALAXI_TALK.events.crash.snapOut, () => {
               fx.play("assets/egg/sfx/glitch.mp3", .9); a.quake(4); a.setSprite("assets/egg/galaxi-sans.png");
-              lines(["always wondered why people never use their strongest attack first."], () => a.end()); }); } } }));
+              lines(GALAXI_TALK.events.crash.sansEnd, () => a.end()); }); } } }));
         });
       }
     }, { box: [440, 236], time: 90000, solo: true });

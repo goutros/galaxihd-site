@@ -26,34 +26,28 @@
     const H = (ctx.turn && ctx.turn.box && ctx.turn.box[1]) || 150, ROOM = Math.floor((168 / H - 1) * 100); // the box can't grow taller than 168px (he stands right above it)
     const CHANGES = [
       up => { const n = pct(15, 25); return { mods: { speed: up ? 1 + n / 100 : 1 - n / 100 }, icon: up ? "fast" : "slowmo", small: `Attack speed ${up ? "+" : "-"}${n}%`,
-        say: up ? one(["Quick patch!", "Cranked the attack speed."], ["Hotfix incoming.", "Everything's faster. Blink and you miss it."], ["Patch day!", "I turned the tick rate up."])
-          : one(["Quick patch!", "Slowed everything down.", "...", "Why did I do that?"], ["Hotfix incoming.", "Server's lagging. Everything's slower."], ["Patch day!", "Slow-mo update. For the replays."]) }; },
+        say: up ? GALAXI_TALK.events.patchnotes.speed.up : GALAXI_TALK.events.patchnotes.speed.down }; },
       up => { const n = pct(25, 35); return { mods: { soulSpeed: up ? 1 + n / 100 : 1 - n / 100 }, icon: up ? "up" : "down", small: `Heart speed ${up ? "+" : "-"}${n}%`,
-        say: up ? one(["Quick patch!", "Buffed your heart speed."], ["Hotfix incoming.", "...Wait, that made you faster.", "Whoops."])
-          : one(["Quick patch!", "Nerfed your heart speed."], ["Hotfix incoming.", "Your heart's a bit slower now."], ["Patch day!", "Balance changes. Mostly to you."]) }; },
+        say: up ? GALAXI_TALK.events.patchnotes.soulSpeed.up : GALAXI_TALK.events.patchnotes.soulSpeed.down }; },
       up => ({ mods: { soulSize: up ? 2 : .5 }, icon: "soul", small: `Heart size ${up ? "+100" : "-50"}%`,
-        say: up ? one(["Quick patch!", "Made your heart bigger.", "Easier to hit. For me."], ["Patch day!", "Your heart's huge now.", "...Is that a buff or a nerf?"])
-          : one(["Quick patch!", "Shrunk your heart.", "...Wait. That helps you."], ["Hotfix incoming.", "Tiny heart now.", "...Why did I do that?"]) }),
+        say: up ? GALAXI_TALK.events.patchnotes.soulSize.up : GALAXI_TALK.events.patchnotes.soulSize.down }),
       up => { const n = up ? Math.min(pct(15, 25), ROOM) : pct(25, 35); if (up && n < 10) return null; return { mods: { boxScale: up ? 1 + n / 100 : 1 - n / 100 }, icon: "box", small: `Box size ${up ? "+" : "-"}${n}%`,
-        say: up ? one(["Quick patch!", "Gave you a bigger box.", "...", "Why did I do that?"], ["Patch day!", "More room. You'll still get hit."])
-          : one(["Quick patch!", "The box was too roomy."], ["Hotfix incoming.", "Shrunk the box. Cozy, right?"], ["Patch day!", "Less room. More skill."]) }; },
+        say: up ? GALAXI_TALK.events.patchnotes.boxScale.up : GALAXI_TALK.events.patchnotes.boxScale.down }; },
       up => { const n = pct(20, 30); return { mods: { boxW: up ? 1 + n / 100 : 1 - n / 100 }, icon: "wide", small: `Box width ${up ? "+" : "-"}${n}%`,
-        say: up ? one(["Quick patch!", "Stretched the box."], ["Patch day!", "Stretched the box.", "...I don't know why I did that."]) : one(["Quick patch!", "Squished the box."], ["Hotfix incoming.", "The box was too wide anyway."]) }; },
+        say: up ? GALAXI_TALK.events.patchnotes.boxW.up : GALAXI_TALK.events.patchnotes.boxW.down }; },
       up => { const n = up ? Math.min(pct(15, 25), ROOM) : pct(20, 30); if (up && n < 10) return null; return { mods: { boxH: up ? 1 + n / 100 : 1 - n / 100 }, icon: "tall", small: `Box height ${up ? "+" : "-"}${n}%`,
-        say: up ? one(["Quick patch!", "Made the box taller."]) : one(["Quick patch!", "Flattened the box."], ["Hotfix incoming.", "Less headroom. Duck."]) }; },
+        say: up ? GALAXI_TALK.events.patchnotes.boxH.up : GALAXI_TALK.events.patchnotes.boxH.down }; },
       up => { const n = up ? pct(35, 50) : pct(25, 35); return { mods: { bulletScale: up ? 1 + n / 100 : 1 - n / 100 }, icon: up ? "big" : "tiny", small: `Bullets ${up ? "+" : "-"}${n}%`,
-        say: up ? one(["Quick patch!", "Buffed my bullets."], ["Hotfix incoming.", "Bigger bullets. You're welcome."], ["Patch day!", "I made the bullets chunkier."])
-          : one(["Quick patch!", "Smaller bullets."], ["Hotfix incoming.", "...Wait. That helps you.", "Whoops."], ["Patch day!", "I nerfed myself?", "...", "Who approved this?"]) }; },
+        say: up ? GALAXI_TALK.events.patchnotes.bulletScale.up : GALAXI_TALK.events.patchnotes.bulletScale.down }; },
       up => { const n = pct(20, 35); return { hp: up ? 1 + n / 100 : 1 - n / 100, icon: "hp", small: `Max HP ${up ? "+" : "-"}${n}%`,
-        say: up ? one(["Quick patch!", "More max HP for you.", "...Don't get used to it."], ["Patch day!", "Buffed your health.", "...Why did I do that?"])
-          : one(["Quick patch!", "Nerfed your max HP."], ["Hotfix incoming.", "Your health bar was too long.", "Fixed it."]) }; },
+        say: up ? GALAXI_TALK.events.patchnotes.hp.up : GALAXI_TALK.events.patchnotes.hp.down }; },
       () => (ctx.turn && ctx.turn.attack) === "theworld" ? null : { icon: "clock", small: "Time stop x2", // The World's time stop (no knives), twice, in any other attack
         during: a => { const T = (ctx.turn && ctx.turn.time) || 9000; a.after(T * .3, () => timeStop(a)); a.after(T * .62, () => timeStop(a)); },
-        say: one(["Quick patch!", "Found a Stand Arrow laying around.", "Wanna see what it does?"], ["Patch day!", "Found this weird arrow.", "Poked myself with it.", "Check this out."], ["Hotfix incoming.", "Guess who gave himself Stand?", "...Me. I did."]) }, // Galaxi's wording
+        say: GALAXI_TALK.events.patchnotes.timeStop },
       () => ({ mods: { invert: true }, icon: "flip", small: "Controls inverted",
-        say: one(["Quick patch!", "Flipped your controls."], ["Hotfix incoming.", "Left is right now. Good luck."], ["Patch day!", "Flipped your controls.", "...Wait, did I flip mine too?"]) }),
+        say: GALAXI_TALK.events.patchnotes.invert }),
     ];
-    // time stop: the whole fight freezes (bullets, timers, the heart) under The World's look and sound, then the tint fades and time swings back
+    // time stop: the whole fight freezes (bullets, timers, the heart) under The World's look and sound, then time swings back
     const STOP = 1900, look = timeStopFx();
     const timeStop = a => {
       a.play("assets/egg/sfx/timestop.mp3"); a.musicRate(0, 400);
@@ -71,7 +65,7 @@
       fx.after(() => { if (base !== null) scale(base / fx.player.max); return {}; });
     }
     fx.lines(c.say);
-    fx.flavor(one(`* Patch ${ver} got rolled back. Nobody liked it.`, `* Patch ${ver} was live for exactly one attack.`, `* Patch ${ver} is gone. The patch notes remain.`));
+    fx.flavor(GALAXI_TALK.events.patchnotes.flavor(ver));
 
     // the pop-up above his head (same layout as demonetized / bad take): the rule's icon + "PATCH x.y.z" + the change, up while he talks and through the attack
     fx.during(a => { fx.sfx.select(); if (c.during) c.during(a); }); // the patch goes live

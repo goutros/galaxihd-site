@@ -9,18 +9,15 @@
   start(ctx, fx) {
     const T = Math.min((ctx.turn && ctx.turn.time) || 6000, 9000), S = Math.max(1200, T - 650), LABELS = ["SHOCKING", "CLICKBAIT", "GONE WRONG", "SHOCKING", "CLICKBAIT", "(NOT CLICKBAIT)"];
     let soul = null, done = false, snap = false, shutter = -1, doneAt = -1, count = 0, shot = null;
-    fx.lines(one(
-      ["Hold still, I need a thumbnail.", "Make a surprised face."],
-      ["Wait, wait. Thumbnail time.", "Look shocked. Not that shocked."],
-      ["Don't move. This is for the algorithm.", "Perfect. Keep doing that."]));
+    fx.lines(GALAXI_TALK.events.thumbnail.lines);
     fx.zoom(1.5);
     fx.during(a => {
       soul = a.soul;
-      a.after(Math.max(800, T - 2100), () => a.say(one("Perfect. That's the one.", "Perfect. That's the one. 10 out of 10.", "Oh, that's the one. Perfect."), 1500));
+      a.after(Math.max(800, T - 2100), () => a.say(GALAXI_TALK.events.thumbnail.perfect, 1500));
       for (let i = 1; i <= 3; i++) a.after(Math.max(0, S - 2000 + i * 500), () => { count = i; a.sfx.move(); }); // 3..2..1
       a.after(S, () => {
         snap = true; a.sfx.swing(); // the next overlay frame grabs the scene
-        fx.flavor(one("* Galaxi got his thumbnail. You look terrified in it.", "* Galaxi took a thumbnail of you. It's going on the video.", "* Click. That's the thumbnail. You look shocked."));
+        fx.flavor(GALAXI_TALK.events.thumbnail.flavor);
       });
     });
     fx.after(() => { done = true; return {}; });

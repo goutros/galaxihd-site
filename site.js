@@ -789,7 +789,7 @@ document.querySelectorAll("[data-live]").forEach(el => {
 // easter egg: mine the pfp like a Minecraft block for an Undertale-style boss fight. Each click cracks it one stage, holding
 // mines it continuously (~1.2s, like stone with a wooden pickaxe); after 10 stages it breaks with block particles and the fight
 // opens. Stop for 1.5s and the cracks heal. Cracks + stone sounds: Minecraft 1.21.1 (assets via mcasset.cloud) in assets/egg/mc/.
-// The fight code (assets/egg/) only downloads when it's triggered. Content lives in assets/egg/boss.js.
+// The fight code (assets/egg/) only downloads when it's triggered. Content lives in assets/egg/boss.js, its lines in assets/egg/dialogue.js.
 (() => {
   const base = ROOT;
   const load = src => new Promise((ok, no) => { const s = document.createElement("script"); s.src = base + src + BUILD; s.onload = ok; s.onerror = no; document.head.append(s); });
@@ -840,7 +840,7 @@ document.querySelectorAll("[data-live]").forEach(el => {
     const breakIt = async () => {
       busy = true; holding = false; sound("dig_stone", 4, 1, .8);
       particles(av, tex(), 64, true); av.style.visibility = "hidden"; show(-1); shown = -1; progress = 0;
-      try { if (!window.startBattle) { await load("assets/egg/boss.js"); await load("assets/egg/battle.js"); await Promise.all((window.GALAXI_BOSS.eventFiles || []).map(n => load(`assets/egg/events/${n}.js`).catch(() => {}))); } } catch { av.style.visibility = ""; busy = false; return; } // events: a missing one just never happens
+      try { if (!window.startBattle) { await load("assets/egg/dialogue.js"); await load("assets/egg/boss.js"); await load("assets/egg/battle.js"); await Promise.all((window.GALAXI_BOSS.eventFiles || []).map(n => load(`assets/egg/events/${n}.js`).catch(() => {}))); } } catch { av.style.visibility = ""; busy = false; return; } // events: a missing one just never happens
       setTimeout(() => { av.style.visibility = ""; busy = false; try { window.startBattle(window.GALAXI_BOSS, base); } catch {} }, 650); // let the particles fly first
     };
     const tick = now => {

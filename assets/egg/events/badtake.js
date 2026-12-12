@@ -38,7 +38,7 @@
       if (r.hits !== 0) return ++streak >= 3 ? {} : undefined; // got hit: keep waiting for a clean attack, but not forever
       armed = true; streak = 0;
       const R = Math.min(2200, Math.max(1200, recMs / 5)); // the rewind: ~5x speed, 1.2-2.2s
-      fx.flavor(one("* Galaxi re-recorded the attack. Take 2 was faster.", "* Galaxi called it too clean and went again at 1.15x.", "* That attack got a second take. It ran a bit faster."));
+      fx.flavor(GALAXI_TALK.events.badtake.flavor);
       r.draw((c, ms) => { // take 2: a red pixel record dot above his head, "Recording 00:00" ticking up (the rewind itself is the pause below)
         gt = ms; if (take2At < 0) return;
         const sec = Math.floor((ms - take2At) / 1000), label = "Recording " + pad(Math.floor(sec / 60)) + ":" + pad(sec % 60); c.font = '16px "DTM-Mono", monospace';
@@ -48,9 +48,9 @@
         c.textBaseline = "middle"; fx.text(label, x + 22, y + 7, 16, "#fff", "left", "DTM-Mono");
         c.restore();
       });
-      fx.after(r2 => ({ lines: r2.hits === 0 ? one(["...Fine.", "We'll use that one."], ["Hm. Okay.", "That one's usable."]) : one(["See? Way better.", "That's the real take."], ["See? Way better."]) })); // take 2's verdict (lines only: back to the menu)
+      fx.after(r2 => ({ lines: r2.hits === 0 ? GALAXI_TALK.events.badtake.take2Clean : GALAXI_TALK.events.badtake.take2Hit })); // take 2's verdict (lines only: back to the menu)
       return { replay: SPEED, lines: [{ go: true, at: () => fx.pause(R, (c, t) => rewind(c, t, R)), // no Z: he says it over the rewind, take 2 rolls when it ends
-        text: one("Too clean. Try again.", "Too clean... I'm clip farming, sorry.", "Nope, too clean. Run it back.", "That was too clean for the thumbnail. Again.") }] };
+        text: GALAXI_TALK.events.badtake.tooClean}] };
     });
   },
 };

@@ -11,7 +11,8 @@ event's `start` on the enemy turn it lands on, before Galaxi talks and attacks.
 };
 ```
 
-The file is a plain browser script loaded after `boss.js` and `battle.js`. It must not touch any other file, and must not define globals
+The file is a plain browser script loaded after `dialogue.js`, `boss.js` and `battle.js`.
+**Its lines go in `../dialogue.js`** under `GALAXI_TALK.events.<name>`; the event file only refers to them. It must not touch any other file, and must not define globals
 other than its own `GALAXI_EVENTS.<name>` entry (wrap helpers inside the object or an IIFE).
 
 ## ctx
@@ -60,7 +61,7 @@ Stats line y ~400-421. Buttons y 432, x 32 / 185 / 345 / 500, 110×42.
 
 `rare: 0.4` on the event object: it's only in the running in 40% of fights (it still needs to be picked from the 3-4).
 
-## Globals from boss.js you can use
+## Globals from dialogue.js and boss.js you can use
 
 `one(...)`, `any(list)` (no-repeat random), `V.<voiceline>` (Galaxi's recordings: `V.gobblegobble`, `V.yourekidding`, `V.eventuality`, …),
 `STAR7` + `starPx(ctx, rows, k, color, ox, oy)` (his star in pixels), `TELL(ms)` (FFXIV-style flash: 0→1→0 over 360ms),
@@ -69,10 +70,10 @@ Stats line y ~400-421. Buttons y 432, x 32 / 185 / 345 / 500, 110×42.
 ## Rules
 
 - **Voice:** Galaxi's lines are short, cocky, then undercut ("I'm basically a pro." / "I think..."), "..." pauses, playful digs (nerd,
-  tryhard, sweaty). Every line set wrapped in `one(...)` with 2–3 versions. No em dashes. Narrator box lines start with `"* "`.
+  tryhard, sweaty). Every line set (in `dialogue.js`) wrapped in `one(...)` with 2–3 versions. No em dashes. Narrator box lines start with `"* "`.
 - **Look:** pixel-crisp, white on black, UNDERTALE style. Whole-number scales, `ctx.imageSmoothingEnabled` stays false.
 - **Fair:** anything that hurts has a tell first, hitboxes no bigger than what's drawn, a skilled player can dodge it.
-- **No new files outside `assets/egg/events/`**, no edits to `battle.js` / `boss.js` / anything else. If you need an engine feature that
+- **No new files outside `assets/egg/events/`**, no edits to `battle.js` / `boss.js` / anything else (except your lines in `dialogue.js`). If you need an engine feature that
   isn't here, write it as a comment at the top of your file and work around it.
 - Check syntax with `node --check <file>`. Don't open the browser (Claude is testing in it); the main session tests every event in the sim.
 

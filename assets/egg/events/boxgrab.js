@@ -7,8 +7,8 @@
 (window.GALAXI_EVENTS = window.GALAXI_EVENTS || {}).boxgrab = {
   can(ctx) { return ["pokeball", "blasters", "kablooey", "theworld"].includes(ctx.attack); },
   start(ctx, fx) {
-    fx.lines(one(["This box is in my way."], ["Let me just...", "move this."], ["Hold on.", "This box is annoying me."]));
-    fx.flavor(one("* Galaxi put the box back. Roughly where it was.", "* The box is back. Galaxi pretends nothing happened.", "* Galaxi let go. The box is slightly less square now."));
+    fx.lines(GALAXI_TALK.events.boxgrab.lines);
+    fx.flavor(GALAXI_TALK.events.boxgrab.flavor);
     const bw = (ctx.turn.box || [240, 170])[0], bh = (ctx.turn.box || [240, 170])[1];
     const total = ctx.turn.time || 9000, GRAB = 600, RAMP = 900, BACK = 900, LIFT = 400, SHAKE = 200, backAt = Math.max(GRAB + RAMP, total - LIFT - BACK);
     const lo = Math.max(-95, bh - 255), hi = 8, mid = (lo + hi) / 2, amp = (hi - lo) / 2 * .85; // top stays below y 125, bottom above y 392

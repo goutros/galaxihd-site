@@ -5,8 +5,8 @@
 (window.GALAXI_EVENTS = window.GALAXI_EVENTS || {}).uiupdate = {
   can() { return true; },
   start(ctx, fx) {
-    fx.lines(one(["Rolled out a new UI!", "You're welcome."], ["Redesigned the menu.", "Don't worry about it."], ["Big UI update!", "Everything's in a better place now."]));
-    fx.flavor(one("* The buttons moved. Galaxi calls it a redesign.", "* Every button is in a new spot. Galaxi says it's an upgrade.", "* UI v2.0 is live. Nobody asked for it."));
+    fx.lines(GALAXI_TALK.events.uiupdate.lines);
+    fx.flavor(GALAXI_TALK.events.uiupdate.flavor);
     const BX = [32, 185, 345, 500], BW = 110, BY = 432, HOP = 450;
     let shuffled = false, tagSlot = 0, seen = null, gone = false; // seen: overlay time the shuffled menu first showed
     fx.menu(labels => {

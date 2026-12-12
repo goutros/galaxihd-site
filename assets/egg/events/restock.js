@@ -96,9 +96,9 @@
     // the toss: food arcs from Galaxi into the ITEM button, which bumps as each one lands
     let tossAt = -1, landed = 0;
     fx.lines([
-      one("You look hungry.", "You look like you skip breakfast.", "When did you last eat? Be honest."),
-      { text: one("Here, have some snacks.", "Free food. Don't make it weird.", "Catch!"), at: () => { tossAt = -2; } },
-      one("...On the house.", "I'm skipping my turn. That's how nice I am.", "Eat up. I insist."),
+      GALAXI_TALK.events.restock.hungry,
+      { text: GALAXI_TALK.events.restock.toss, at: () => { tossAt = -2; } },
+      GALAXI_TALK.events.restock.onTheHouse,
     ]);
     fx.attack(a => a.after(150, () => a.end()), { box: [565, 130], time: 400, solo: true }); // no attack this turn: that's the bait
     fx.draw((c, ms) => {
@@ -112,7 +112,7 @@
       if (last > 0 && last < 1400) { c.globalAlpha *= Math.min(1, (1400 - last) / 300); fx.text(`+${fakes.length}`, to[0] + 40, btn.y - 8 - Math.min(16, last / 20), 26, "#0f0", "center", "DTM-Sans"); }
     }, { menu: true });
     items.push(...fakes);
-    fx.flavor(one("* Your pockets smell like a bakery now.", "* Galaxi gave you free food. Suspiciously nice of him.", "* You got free food. From Galaxi. Huh."));
+    fx.flavor(GALAXI_TALK.events.restock.flavor);
 
     // the trap: opening ITEM costs your turn and starts this instead
     const OY = 50; let fxt = null; // OY: how far up the box sits, so the inventory screen (352x332) clears the HP line
@@ -121,9 +121,9 @@
       fxt = fx2; let lifted = false; // the box eases up while it shrinks
       fx2.draw((c, ms) => { if (lifted) return; fx2.box.oy = -OY * Math.min(1, ms / 220); lifted = ms >= 220; });
       fx2.after(r => { fx2.mods.hideFoe = false; fx2.mods.bubbleAt = null; return r.hits === 0 ? { // however it ended (folded back, or cut off by the time cap): he's back to normal
-        lines: one(["...Did you just speedrun my inventory?"], ["Not even one hit?", "You'd be great at sorting chests."], ["Okay, inventory Tetris champion."]) } : {}; });
-      fx2.lines([{ text: one("Gotcha!", "Food fight!", "Did you really think it was FREE?"), shake: true, go: true, at: () => fx2.sfx.shatter() }]); // GOTCHA: straight in, no Z
-      fx2.flavor(one("* You feel awfully cubic...", "* You got dragged around a Minecraft inventory. Your real items are fine.", "* You'll never trust free food again."));
+        lines: GALAXI_TALK.events.restock.noHit } : {}; });
+      fx2.lines([{ text: GALAXI_TALK.events.restock.gotcha, shake: true, go: true, at: () => fx2.sfx.shatter() }]); // GOTCHA: straight in, no Z
+      fx2.flavor(GALAXI_TALK.events.restock.trapFlavor);
       fx2.mods.soulSpeed = 0; // the SOUL only moves slot to slot (the attack moves it)
       fx2.attack(inventory, { box: [324, 108], time: 32000, solo: true });
     });
@@ -199,7 +199,7 @@
               if (k === m && !p.drop) { c.fillStyle = "rgba(255,255,255,.7)"; chevron(c, x, y, ...way(k)); } }); } });
         p.cells.forEach(i => a.bullet({ x: slot(i)[0], y: slot(i)[1], w: S - 8, h: S - 8, damage: 0, tell: true, clip: false, update(b) { if (p.done) b.dead = true; }, draw() {} })); }; // (tell boxes for tools/sim.html's bot)
       // one of Galaxi's moves, played exactly as the model times it (model.plan: the same timeline the trainer simulates)
-      const LINES = { easy: one("Let me tidy up.", "Okay, cleaning up."), normal: one("Sorting time.", "Let me reorganize."), hard: one("Hoarder mode.", "I collect stuff, okay?") };
+      const LINES = GALAXI_TALK.events.restock.maze;
       async function perform(gene) {
         const walls = new Set([...Array(M.PLAY).keys()].filter(i => slots[i])), pl = M.plan(gene, { me, heading, walls }, () => a.random(0, 1)), at = (ms, fn) => a.after(ms, fn);
         const done = new Promise(r => at(pl.end, r));
@@ -216,14 +216,14 @@
           at(pl.collect, () => { for (const c of placed) if (slots[c] === item) { const [x, y] = slot(c); flying.push({ item, x, y, at: now }); slots[c] = null; counts[c] = 0; } a.sfx.select(); });
           at(pl.end - 20, () => { cur.item = null; cur.n = 0; });
         } else if (pl.kind === "wall" || pl.kind === "shuffle") { // he moves stacks around: herding you, or a whole new maze
-          if (pl.kind === "shuffle") a.say(LINES[gene.level || "normal"], 1100); else a.say(one("Blocked.", "Not that way.", "Nope. Wall."), 900);
+          if (pl.kind === "shuffle") a.say(LINES[gene.level || "normal"], 1100); else a.say(GALAXI_TALK.events.restock.wall, 900);
           pl.removes.forEach(([c, t]) => { at(Math.max(0, t - 150), () => go(c)); at(t, () => { if (!slots[c]) return; const [x, y] = slot(c); flying.push({ item: slots[c], x, y, at: now }); slots[c] = null; counts[c] = 0; }); });
           if (pl.removes.length) at(pl.removes[0][1], () => a.sfx.select());
           pl.adds.forEach(([c, t]) => { at(Math.max(0, t - 120 * M.T.pace), () => { go(c); cur.item = UT[Math.floor(a.random(0, UT.length))]; cur.n = 8 + Math.floor(a.random(0, 57)); });
             at(t, () => { slots[c] = cur.item || UT[0]; counts[c] = cur.n || 16; landed[c] = now; cur.item = null; a.sfx.move(); }); });
         } else { // grab: the cursor locks onto you, the slot flashes, he lifts you and drops you somewhere roomy
           track = true; at(150 * M.T.pace, () => flash(me, 520 * M.T.pace));
-          at(pl.teleport.lift, () => { track = false; held = true; a.play("assets/egg/sfx/grab.mp3", .6); a.say(one("Mine now.", "Shift-click!", "Let me just... sort you."), 1000); go(pl.teleport.to); });
+          at(pl.teleport.lift, () => { track = false; held = true; a.play("assets/egg/sfx/grab.mp3", .6); a.say(GALAXI_TALK.events.restock.grab, 1000); go(pl.teleport.to); });
           at(pl.teleport.at, () => { me = pl.teleport.to; heading = null; held = false; a.play("assets/egg/sfx/pullback.mp3", .4); });
         }
         await done;
@@ -231,9 +231,9 @@
       const LEARNED = [{"kind":"shuffle","level":"hard"},{"kind":"drop","tell":220,"shape":"ahead"},{"kind":"drag","tell":670,"step":30,"lanes":[{"axis":"row","rel":0,"at":"me","dir":"away"}]},{"kind":"drop","tell":510,"shape":"both"},{"tell":200,"step":30,"lanes":[{"axis":"row","rel":-2,"at":"ahead","dir":"away"},{"axis":"col","rel":0,"at":"me","dir":"away"},{"axis":"row","rel":1,"at":"ahead","dir":"random"}]},{"kind":"wall","n":1},{"tell":200,"step":45,"lanes":[{"axis":"col","rel":0,"at":"me","dir":"away"}]},{"tell":200,"step":30,"lanes":[{"axis":"row","rel":-2,"at":"ahead","dir":"away"},{"axis":"col","rel":0,"at":"me","dir":"away"},{"axis":"row","rel":1,"at":"ahead","dir":"random"}]},{"kind":"shuffle","level":"normal"},{"tell":200,"step":60,"lanes":[{"axis":"col","rel":0,"at":"me","dir":"away"}]},{"tell":200,"step":30,"lanes":[{"axis":"row","rel":-2,"at":"ahead","dir":"away"},{"axis":"col","rel":0,"at":"me","dir":"away"}]},{"tell":200,"step":30,"lanes":[{"axis":"row","rel":-2,"at":"ahead","dir":"away"},{"axis":"col","rel":0,"at":"me","dir":"away"},{"axis":"row","rel":1,"at":"ahead","dir":"random"}]},{"tell":200,"step":45,"lanes":[{"axis":"col","rel":0,"at":"me","dir":"away"}]},{"tell":200,"step":30,"lanes":[{"axis":"row","rel":-2,"at":"ahead","dir":"away"},{"axis":"col","rel":0,"at":"me","dir":"away"}]}]; // Galaxi's moves, evolved by tools/train-inventory.js (2026-10-10, 1,200,000 runs: super 4.5 hits, good 6.6, casual 8.6, oracle 0 on 100 unseen boards)
       (async () => {
         await wait(400);
-        a.say(one("Drag and drop!", "Watch your toes!", "Click and drag, baby!"), 1100);
+        a.say(GALAXI_TALK.events.restock.start, 1100);
         for (const [k, gene] of LEARNED.entries()) {
-          if (k === Math.floor(LEARNED.length / 2)) a.say(one("Inventory management!", "So organized.", "Sorting time!"), 1000);
+          if (k === Math.floor(LEARNED.length / 2)) a.say(GALAXI_TALK.events.restock.halfway, 1000);
           await perform(gene);
         }
         await wait(300); closing = true; fxt.mods.bubbleAt = null; a.soul.hide = true; cur.tx = B.right + 60; cur.ty = B.top - 60; // his cursor leaves, the screen folds back into the box (he talks from his usual spot again)

@@ -1,14 +1,15 @@
 /* ============================================================================================================
-   THE GALAXI BOSS FIGHT: everything you can change lives in this file. battle.js is the engine, leave it alone.
+   THE GALAXI BOSS FIGHT: every number, menu and attack you can change lives in this file; every line anyone says lives
+   in dialogue.js (loaded first). battle.js is the engine, leave it alone.
    ============================================================================================================
 
    HOW TO MAKE YOUR OWN (no coding experience needed, just copy a block and change the words/numbers):
 
-   1. DIALOGUE
+   1. DIALOGUE (edit it in dialogue.js)
       - opening: plays once per page visit before Galaxi's first attack (and again if you die and press R to replay with dialogue):
           box (the first "* ..." line in the big box), say (his speech-bubble lines, Z for each), after (the box line on the first menu).
         Galaxi always attacks first. A plain retry (Z) skips the opening and starts straight at turn 0.
-      - turns: the fight loops through these in order. Each turn has:
+      - turns: the fight loops through these in order. A turn's lines are in dialogue.js, its attack settings here:
           say:    what Galaxi says in the speech bubble (a list of lines, each one waits for Z / a tap). shake: true makes a line's letters shake. Give a line
                   go: true and the attack starts the moment it's said (its bubble stays up a moment), e.g. "Go, Pikachu!"
           before: story lines before say (skipped on a plain retry); can be a function of foe, e.g. foe => foe.last === "Compliment" ? ["..."] : null
@@ -23,13 +24,13 @@
         ^1 to ^9 in any line pauses after the next letter (^1 = 1/3 s, ^9 = 3 s), like UNDERTALE's text.
 
    2. ACTS (the ACT menu)
-      Each act has a name and a run function that returns the lines to show. foe.flags remembers anything
+      Each act has a name and a run function that returns the lines to show (written in dialogue.js). foe.flags remembers anything
       you like between turns (e.g. foe.flags.subscribed = true). Compliment counts foe.flags.nice: the attack right
       after a Compliment does half damage, and after the one that follows the concede.at-th Compliment, Galaxi says
       concede.say, the menu shows concede.flavor with SPARE yellow (the only way to spare him; spareAt is Infinity),
       and picking Spare plays concede.spared, then onSpare.
 
-   3. ITEMS: name, short (the ITEM menu's name, 9 letters max like UNDERTALE's: the full name is used when you use it), how much HP it heals, optional verb ("drank"; default "ate") and optional extra lines.
+   3. ITEMS: name, short (the ITEM menu's name, 9 letters max like UNDERTALE's: the full name is used when you use it), how much HP it heals, optional verb ("drank"; default "ate") and optional extra lines (dialogue.js).
 
    4. ATTACKS
       An attack is a function that spawns bullets. Copy one of the attacks below and tweak the numbers. Tools:
@@ -52,8 +53,8 @@
    5. ENDINGS: onWin (HP hits 0), onSpare, onFlee, onDeath (game over line), onDeathSound.
 
    6. VOICE LINES
-      Any line can be "text" or { text: "...", sound: V.name }. The sound plays as the line starts (the blips stay
-      quiet for that line). Your recordings live in assets/egg/voice/ (crunched, ready for the web); the V list below
+      Any line in dialogue.js can be "text" or { text: "...", sound: V.name }. The sound plays as the line starts (the blips stay
+      quiet for that line). Your recordings live in assets/egg/voice/ (crunched, ready for the web); the V list in dialogue.js
       names them. Add a new one: give Claude the recording, or put a crunched .mp3 in that folder and add it to V.
       voice: your talking blip, one short cut of your own voice played every other letter (like Sans). Any line without a sound uses
       it, so new dialogue doesn't need a new recording.
@@ -69,11 +70,6 @@
 
    Test it: save, reload the page, mine the pfp (click 10 times or hold it down). Press Esc or the X to leave.
    ============================================================================================================ */
-
-const V = Object.fromEntries(["adventuretime", "ahaha", "blurple", "eventuality", "fortniteblast", "gobblegobble", "goodgrief",
-  "gopikachu", "gottagofast", "hadukenblast", "idhealyoubutidontwantto", "ihavesomanyvoicelines", "itsame", "jebluey",
-  "jojonokiminionaboken", "letsspeeditup", "likeandsubscribe", "rayofdeath", "thanksforwatching", "theworld",
-  "thidbossthingisfun", "whosthatpokemon", "yourejokingright", "yourekidding"].map(n => [n, `assets/egg/voice/${n}.mp3`]));
 
 // SUPER MARIO BROS. world 1-1, tile for tile (layout from the Video Game Level Corpus, github.com/TheVGLC/TheVGLC).
 // One letter = one 16px tile (the heart is Mario-sized). X ground/stairs, S brick, ? and Q question blocks, <> [] pipe, E enemy
@@ -99,12 +95,11 @@ const WORLD_1_1 = [
 ];
 
 // The World's time stop look, shared by the attack and patch notes' time-stop patch. A sphere of negative colour bursts out of Galaxi with
-// a shockwave on its edge, swallows the screen, collapses back into him, and leaves the frozen world with a dull colour cast (TINT) until
-// time moves again. The sphere is drawn into a half-size mask (2x2 blocks, like the sprites) and its edge fades out with a 4x4 Bayer
+// a shockwave on its edge, swallows the screen and collapses back into him. No colour cast on the frozen world afterwards. The sphere is drawn into a half-size mask (2x2 blocks, like the sprites) and its edge fades out with a 4x4 Bayer
 // dither, so it's a pixel-art gradient instead of a hard cut to negative. The shockwave rings are dithered the same way.
 // timeStopFx() -> draw(ctx, t, back): t = ms since time stopped, back = ms since it started again (0 while stopped). Screen coordinates.
 function timeStopFx() {
-  const TINT = "#c8d8a0", OUT = 450, IN = 450, BIG = 760, EDGE = 56; // TINT: the stopped world's colour; sphere grow / collapse ms, full radius, soft edge width
+  const OUT = 450, IN = 450, BIG = 760, EDGE = 56; // sphere grow / collapse ms, full radius, soft edge width
   const MW = 320, MH = 196, BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + .5) / 16);
   const mask = document.createElement("canvas"), rings = document.createElement("canvas"); mask.width = rings.width = MW; mask.height = rings.height = MH;
   const mctx = mask.getContext("2d"), rctx = rings.getContext("2d"), mimg = mctx.createImageData(MW, MH), rimg = rctx.createImageData(MW, MH);
@@ -120,7 +115,6 @@ function timeStopFx() {
   };
   return (ctx, t, back) => {
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, 640, 392); ctx.clip(); // stops above the HP line
-    ctx.globalCompositeOperation = "multiply"; ctx.globalAlpha = back ? Math.max(0, 1 - back / 300) : Math.min(1, t / OUT); ctx.fillStyle = TINT; ctx.fillRect(0, 0, 640, 392);
     if (!back && t <= OUT + IN) {
       const r = t < OUT ? BIG * (1 - (1 - t / OUT) ** 2) : BIG * (1 - (t - OUT) / IN) ** 2; // bursts out fast, collapses faster at the end
       paint(r, t < OUT); ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = false;
@@ -287,21 +281,18 @@ function starBurst(a, x, y, o = {}) {
 // one at random, but from a shuffled deck per list: nothing repeats until the list runs out, never twice in a row, and the decks last
 // the whole page visit (retries too). Lists are matched by their contents, so a list written inline in a function still has one deck
 const DECKS = new Map();
-// one(a, b, c): say one of these, a different one each time (picked with any(): no repeats). It can stand in for a single line, or
+// one(a, b, c) (dialogue.js): say one of these, a different one each time (picked with any(): no repeats). It can stand in for a single line, or
 // for a whole exchange ([line, line]); vary() resolves it wherever the engine shows text (boss.vary)
-const one = (...options) => ({ oneOf: options });
 const vary = x => x && x.oneOf ? vary(any(x.oneOf)) : Array.isArray(x) ? x.flatMap(e => e && e.oneOf ? [].concat(vary(e)) : [vary(e)]) : x;
 const any = list => { if (list.length < 2) return list[0]; const k = JSON.stringify(list); let d = DECKS.get(k);
   if (!d || !d.left.length) { const left = list.map((_, i) => i).sort(() => Math.random() - .5); if (d && left.at(-1) === d.last) left.unshift(left.pop()); d = { left, last: d && d.last }; DECKS.set(k, d); }
   d.last = d.left.pop(); return list[d.last]; };
 const nth = (foe, pick, list) => { const i = (foe.uses[pick] || 1) - 1; return i < list.length ? list[i] : any(list.length > 1 ? list.slice(1) : list); }; // by how many times you've picked it this fight
 
-// the Mario warp secret's ending (drafts for Galaxi to approve): the narrator didn't know either, and gets nervous about itself
-const WARP_END = ["* You didn't know you could do that.", "* ...Hell, I didn't know you could do that.", "* Wait. Can you do that to me?", "* ...", "* Please don't."];
-
 window.GALAXI_BOSS = {
   name: "Galaxi",
   sprite: "assets/egg/galaxi-idle.png",
+  rig: "assets/egg/rig/", // body.png + faces.png: the layered version of sprite (battle.js galaxiRig)
   spriteScale: 2,        // whole numbers only, keeps the pixel art crisp
   images: { star: "assets/star-m.png", bigstar: "assets/star-l.png",
     starBlaster: "assets/egg/stars/blaster.png", starBomb: "assets/egg/stars/bomb.png", starBombBit: "assets/egg/stars/bomb-projectile.png", // Galaxi's sprites, white, 14x13 / 9x9 / 3x3
@@ -326,10 +317,7 @@ window.GALAXI_BOSS = {
   healCap: 2,            // HP an attack can give back (Sonic's rings, Mario's ? blocks): Sans never lets you heal mid-attack, this keeps it a bonus
   spareRush: 1.5,        // tried to Spare too early: Galaxi's next attack runs this much faster (the music doesn't)
   spareAt: Infinity,     // SPARE never turns yellow on its own: the only spare is Galaxi giving up (concede)
-  concede: { at: 4, say: [one("You're no fun!", "Ugh. You're SO annoying.", "You're ruining my boss fight!"), one("Why- WHY are you so NICE all the time?", "Why are you being so NICE to me?!", "Who's NICE in a boss fight?!"),
-    one("Just... Just go! I quit!", "Fine! FINE! I give up!", "That's it! I'm done!"), one("Do you... do you wanna be my friend?", "...Can we be friends?", "So... friends?"), "...", "... No?", "...", one("... Okay...", "... Cool. Cool cool cool.", "... That's fine...")],
-    flavor: one("* Galaxi is embarrassed.", "* Galaxi is staring at his shoes.", "* Galaxi is pretending nothing happened."),
-    spared: one(["...", "...", { text: "OKAY!", shake: true }, "I yield.", "Jeez."], ["...", "...", { text: "FINE!", shake: true }, "You win.", "Happy now?"], ["...", { text: "...ALRIGHT!", shake: true }, "I surrender.", "Don't tell anyone."]) }, // say: after the attack that follows your 4th Compliment, then the menu (flavor) with SPARE yellow; spared: his lines when you pick Spare, then onSpare
+  concede: { at: 4, ...GALAXI_TALK.concede }, // say / flavor / spared (dialogue.js); picking Spare plays spared, then onSpare
   voice: "assets/egg/voice/galaxi-blip.mp3", // Galaxi's talking blip: one 60ms cut of his voice (from the "I'd heal you" line), Sans-style, for any line without a recording
   narrator: "assets/egg/sfx/txt1.mp3", // the "* ..." box text sound (UNDERTALE's own)
   music: "assets/egg/music/tv-world.mp3", // battle music (loops); credit is in the page footers
@@ -339,115 +327,47 @@ window.GALAXI_BOSS = {
   voiceVolume: .35,      // his recorded voice lines ("Go, Pikachu!" etc.), 0 to 1
   blipVolume: .25,       // his talking blip on every other letter (the narrator's own typing sound is much quieter to begin with)
 
-  // the speech-bubble lines use Galaxi's recordings; the "* ..." flavor/box lines are Claude placeholders to rewrite
-  opening: { box: one("* Galaxi notices you found his easter egg.", "* You broke Galaxi's profile picture. He noticed.", "* Galaxi was NOT expecting visitors."),
-    say: replay => [one("So, you found me huh?", "Well well well. Look who found the secret.", "Oh. You actually clicked that."),
-      one("I'm Galaxi, the REAL Galaxi, and I've gone what you'd call TURBO.", "I'm Galaxi. The REAL one. And today I'm in what you'd call TURBO mode.", "I'm Galaxi, the real deal, and I've gone FULL TURBO."),
-      replay ? one("Pikachu wanted a rematch.", "Pikachu says round two.", "Back for more? Pikachu's ready.") : one("Wanna see what I can do?", "Wanna see something cool?", "Let me show you what I've got.")], // replay: R on the death screen
-    after: one("* Galaxi is waiting for you to mention how cool that just was.", "* Galaxi is looking at you. Expectantly.", "* Galaxi wants a compliment. Badly.") },
-  // All dialogue approved by Galaxi (2026-10-09); some lines were first drafted by Claude in his style
-  turns: [
-    { say: [{ text: "Go, Pikachu!", sound: V.gopikachu, go: true }], attack: "pokeball", box: [230, 150], time: 9500,
-      flavor: foe => foe.loop ? ["* Pikachu looks tired too.", "* Galaxi is recycling content."] : one("* You actually do think that was pretty cool.", "* You'd never admit it, but that was cool.", "* Pikachu waves at you. Galaxi pretends not to see.") },
-    { before: foe => foe.last === "Compliment" ? one(["Don't think because you're so nice I'll go easy on you!"], ["Flattery won't save you!", "...It might help a little."], ["Oh, NOW you're being nice?", "I'm still not going easy on you!"]) : null, // (he does: the toned-down blasters)
-      otherwise: one(["Huh, not gonna say anything?", "That was pretty rude of you."], ["No compliment? Nothing?", "Wow. Okay."], ["You're just gonna stand there?", "After THAT? Rude."]), // a pick with no react lines (e.g. Ask for mods)
-      say: [{ text: "Ray of Death.", sound: V.rayofdeath }], attack: "blasters", box: [240, 170], time: 12000, // ends itself (a.end)
-      flavor: ["* Galaxi's eyes are glowing.", "* Galaxi blows on his finger like it's a smoking gun.", "* Galaxi is pretending he isn't out of breath."] },
-    { say: [{ text: "Gotta go fast!", sound: V.gottagofast }], flavor: one("* You can't figure out why but you suddenly feel... faster.", "* You feel a sudden urge to collect rings.", "* Somewhere, a blue hedgehog is tapping his foot."), attack: "sonic", box: [300, 110], time: 40000,
-      otherwise: one(["You know what this fight needs?", "Speed."], ["Alright, let's pick up the pace."], ["You look like you could use some cardio."]) },
-    { say: one(["Let's read some comments."], ["Time for the comment section.", "Don't read the replies."], ["Okay, comments.", "What could go wrong?"]), attack: "comments", box: [300, 140], time: 20000, // ends itself (a.end)
-      flavor: one("* The comment section was hostile. As usual.", "* You read the comments. Never read the comments.", "* Somebody typed \"ratio\". You felt it.") },
-    { sneak: true, attack: "lorem", box: [565, 130], time: 25000, // the meta turn: pretends to skip, then ends itself (a.end)
-      flavor: ["* Galaxi won't stop talking.", "* Galaxi forgot what he was saying.", "* Your ears are still ringing from all the typing."] },
-    { say: [{ text: "I have so many voice lines.", sound: V.ihavesomanyvoicelines }, { text: "Kablooey!", sound: V.jebluey }], attack: "kablooey", box: [240, 170], time: 25000, // ends itself (a.end)
-      flavor: ["* Galaxi is having fun.", "* Galaxi is very proud of that one.", "* Galaxi checks if you looked impressed."],
-      otherwise: one(["Right. Big one coming.", "I've been saving this."], ["Time for the good stuff."], ["Okay. This one goes BOOM."]) },
-    { say: [{ text: "JoJo no Kimyou na Bouken!", sound: V.jojonokiminionaboken }, { text: "The World!", sound: V.theworld, go: true }], attack: "theworld", box: [260, 170], time: 20000, // ends itself (a.end) after 2 loops, ~11s,
-      flavor: ["* Time feels weird.", "* Galaxi is still doing the pose.", "* You're pretty sure you lost a few seconds."],
-      otherwise: one(["Have you ever watched JoJo?", "Doesn't matter. You're about to."], ["Quick question.", "How do you feel about time?"], ["This next one's a classic.", "If you know, you know."]) },
-    { say: [{ text: "It's a me!", sound: V.itsame }], attack: "mario", soul: "mario", box: [320, 160], time: 17500, // 4 avalanches of 3.8s, 3.9s apart
-      flavor: ["* Galaxi is pretending to be a boss.", "* Galaxi hums the overworld theme.", "* Galaxi swears he got all the coins once."],
-      otherwise: one(["Alright, last attack.", "...Probably."], ["Final attack!", "...Of this round, anyway."], ["Saving my favourite for last."]) },
+  opening: GALAXI_TALK.opening,
+  turns: [ // each turn's lines are in dialogue.js (turns), by attack name
+    { ...GALAXI_TALK.turns.pokeball, attack: "pokeball", box: [230, 150], time: 9500 },
+    { ...GALAXI_TALK.turns.blasters, attack: "blasters", box: [240, 170], time: 12000 }, // ends itself (a.end)
+    { ...GALAXI_TALK.turns.sonic, attack: "sonic", box: [300, 110], time: 40000 },
+    { ...GALAXI_TALK.turns.comments, attack: "comments", box: [300, 140], time: 20000 }, // ends itself (a.end)
+    { ...GALAXI_TALK.turns.lorem, sneak: true, attack: "lorem", box: [565, 130], time: 25000 }, // the meta turn: pretends to skip, then ends itself (a.end)
+    { ...GALAXI_TALK.turns.kablooey, attack: "kablooey", box: [240, 170], time: 25000 }, // ends itself (a.end)
+    { ...GALAXI_TALK.turns.theworld, attack: "theworld", box: [260, 170], time: 20000 }, // ends itself (a.end) after 2 loops, ~11s,
+    { ...GALAXI_TALK.turns.mario, attack: "mario", soul: "mario", box: [320, 160], time: 17500 }, // 4 avalanches of 3.8s, 3.9s apart
   ],
   // On a phone (touchscreen, no mouse) there's no fight: after the opening Galaxi notices and you play tic-tac-toe instead, first to 3
-  // (draws don't score). You're X (assets/egg/ui/x.png), he's O (o.png), both 16x16 white. Idea and beats by Galaxi; wording approved by him.
+  // (draws don't score). You're X (assets/egg/ui/x.png), he's O (o.png), both 16x16 white. Idea and beats by Galaxi; lines in dialogue.js (phone).
   phone: {
-    intro: one(["Wait.", "Are you on your PHONE right now?", "...", "Okay, this is awkward.", "I can't fight you like this. You'd need like three thumbs.", "...",
-      "Okay. Compromise.", "Tic tac toe. First to 3.", "You're X, I'm O. Tap a square."],
-      ["Hold on.", "Is that a PHONE?", "...", "Yeah, no. I can't fight you on a phone.", "It'd be like fighting in oven mitts.", "...", "Okay. New plan.", "Tic tac toe. First to 3.", "You're X, I'm O. Tap a square."],
-      ["Wait a second.", "You're on mobile, aren't you?", "...", "This is awkward.", "My attacks need a keyboard. You've got... thumbs.", "...", "Fine. Compromise.", "Tic tac toe. First to 3.", "You're X, I'm O. Tap a square."]),
+    intro: GALAXI_TALK.phone.intro,
     // the board grows each time you're about to win: first to 3 on 3x3, then first to 4 on 5x3, then a last-ditch first to 5 on 5x5 where it's 4 in a row
     stages: [
       { cols: 3, rows: 3, need: 3, target: 3 },
-      { cols: 5, rows: 3, need: 3, target: 4, say: one(["...", "Okay. OKAY.", "First to 4.", "And the board's bigger now. Because I said so."], ["...", "Nope. Not losing like that.", "First to 4.", "And the board's bigger. My game, my rules."]) },
-      { cols: 5, rows: 5, need: 4, target: 5, say: one(["No. No no no.", "First to 5!", "5 by 5! Four in a row!", { text: "This is my FINAL FORM.", shake: true }], ["No. Absolutely not.", "First to 5!", "Five by five! Four in a row!", { text: "FINAL. FORM.", shake: true }]) },
+      { cols: 5, rows: 3, need: 3, target: 4, say: GALAXI_TALK.phone.board2},
+      { cols: 5, rows: 5, need: 4, target: 5, say: GALAXI_TALK.phone.board3},
     ],
     mistake: .3,         // how often he just guesses instead of playing properly (0 = never loses, 1 = random)
     quipChance: .35,     // how often he says something while it's his move
-    quips: ["Hmm.", "Bold.", "I see what you're doing.", "Calculated.", "...Okay, that one's a guess."],
-    roundWin: () => any([["Hey! I wasn't ready!"], ["Pfft. Beginner's luck."], ["That was the warm-up.", "...Obviously."]]),
-    roundLose: () => any([["Ha! O wins!"], ["Tic tac TOE.", "...That's not a joke, I just like saying it."], ["I'm basically a tic tac toe pro.", "I think..."]]),
-    // one line per draw in a row (a win or loss resets it); one more draw than this list and he rage quits
-    draws: [one(["A draw?", "Again. Right now."], ["Tie.", "Again."], ["Nobody wins?", "Boring. Again."]), one(["Another draw.", "Huh."], ["Two draws.", "...Weird."]),
-      one(["Three draws in a row?", "Are you copying me?"], ["Three in a row?", "Are you reading my mind?"]), one(["Stop drawing. Please.", "One of us has to WIN."], ["Four draws.", "This is just sad now."]),
-      one(["FIVE draws.", "I'm losing my mind."], ["Five. FIVE draws.", "My brain hurts."]), one([{ text: "I swear if this happens ONE more time...", shake: true }], [{ text: "One more draw and I'm DONE.", shake: true }])],
-    rageQuit: one([{ text: "THAT'S IT!", shake: true }, "I'm done!", "This game is RIGGED!", "Tic tac toe is a solved game anyway!", { text: "You're kidding!", sound: V.yourekidding }],
-      [{ text: "NOPE!", shake: true }, "I quit!", "Tic tac toe is broken!", "Everyone knows it's a solved game!", { text: "You're kidding!", sound: V.yourekidding }]),
-    youWin: one(["...", "I made the board BIGGER.", "And you still won.", "Okay, fine. You win. For real this time.", "Come back on a computer for the real fight!"],
-      ["...", "I made the board bigger. TWICE.", "And you STILL won.", "Fine. You win. Officially.", "Come back on a computer for the real fight!"]),
-    youLose: t => t.stage ? one(["Ha! I win!", "...Don't look at the board size.", "Come back on a computer if you want a REAL rematch."], ["Ha! I win!", "...The board size had nothing to do with it.", "Come back on a computer if you want a REAL rematch."])
-      : one(["Ha! I win!", "Still the boss, even on mobile.", "Come back on a computer if you want a REAL rematch."], ["Ha! I win!", "Undefeated on mobile.", "Come back on a computer if you want a REAL rematch."]),
-    end: { // the box lines after each ending
-      win: [{ text: "Good grief.", sound: V.goodgrief, bubble: true }, "* YOU WON!", one("* You beat Galaxi at tic tac toe.", "* Galaxi lost at tic tac toe. On his own website."), one("* Even the 5x5.", "* He made the board bigger and everything."), { text: "Thanks for watching!", sound: V.thanksforwatching, bubble: true }],
-      lose: ["* You lost to Galaxi at tic tac toe.", one("* ...It happens.", "* ...Don't tell anyone."), { text: "Thanks for watching!", sound: V.thanksforwatching, bubble: true }],
-      rage: ["* Galaxi flipped the board.", "* Galaxi rage quit.", one("* ...You win? Technically?", "* ...That counts as a win, right?"), { text: "Thanks for watching!", sound: V.thanksforwatching, bubble: true }],
-    },
+    quips: GALAXI_TALK.phone.quips,
+    roundWin: GALAXI_TALK.phone.roundWin,
+    roundLose: GALAXI_TALK.phone.roundLose,
+    // draws: one line per draw in a row (a win or loss resets it); one more draw than that list and he rage quits
+    draws: GALAXI_TALK.phone.draws,
+    rageQuit: GALAXI_TALK.phone.rageQuit,
+    youWin: GALAXI_TALK.phone.youWin,
+    youLose: GALAXI_TALK.phone.youLose,
+    end: GALAXI_TALK.phone.end,
   },
   tired: .85,            // once he's out of attacks and starts over, every attack runs this fast (he's tired)
 
-  // what Galaxi says before his next attack, by what you picked on the menu (any turn; a turn's own before wins, its otherwise is the fallback).
-  // nth(foe, pick, [1st time, 2nd time, ...]): after the list runs out it picks one of the later ones at random. any([...]): one at random
-  react: {
-    FIGHT: foe => {
-      if (foe.hp <= foe.max * .35 && !foe.flags.ow) { foe.flags.ow = true; return one(["Okay, OW.", "Can we talk about this?", "...No? Okay."], ["Ow! Hey!", "Time out!", "...There's no time outs, is there."], ["Okay, that's a lot of damage.", "Can I get a break?", "...No? Cool."]); }
-      if (!foe.lastHit) return any([["Ha! Missed!", "...I mean, obviously. I'm TURBO."], ["Do you want me to stand still?", "Because I'm not gonna."], ["Miss!", "Skill issue."]]);
-      if (foe.lastHit >= 28) return any([["OUCH!", "Careful, you'll RUIN my designer clothes...", "Not to mention my sex appeal.", "Anyway..."], ["Hey not the face!", "I need that for thumbnails.", "Just kidding, I'm PURELY fictional.", "Reality couldn't hold these sweet curves..."]]); // a near-perfect hit
-      return nth(foe, "FIGHT", [one(["You just don't know when to quit, huh?", "Don't worry, me neither."], ["Swinging at me already?", "Bold. I like it."], ["Oh, we're FIGHTING fighting?", "Love that for me."]),
-        ["That tickled.", "...A lot. It tickled a lot."], ["Is that all you've got?", "...Please say yes."], ["You know I have to edit this later, right?"]]);
-    },
-    Check: foe => nth(foe, "Check", [one(["Did you just check me out?", "I have a girlfriend you know..."], ["Checking my stats?", "They're better in person."], ["Did you just check me out?", "Rude. I'm taken."]),
-      ["You're checking me out AGAIN?", "She's gonna hear about this."], ["Take a picture, it'll last longer.", "It'll last longer."], ["Stop reading my stats!", "Those are private!"]]),
-    Compliment: foe => nth(foe, "Compliment", [one(["You're so friendly, ... why?", { text: "WHY ARE YOU SO FRIENDLY?!", shake: true }], ["Aw, stop.", { text: "No, seriously, STOP. I'm the boss!", shake: true }]),
-      ["Stop it.", "...No wait, keep going."], ["I'm not blushing!", "That's just my RGB."], ["You're doing this on purpose, aren't you?", { text: "...It's working.", shake: true }]]),
-    Subscribe: foe => nth(foe, "Subscribe", [one(["Sorry, force of habit..."], ["...Sorry, I always say that."], ["Ignore that. Muscle memory."]), ["You can't subscribe twice.", "I checked."],
-      ["Did you just ring the bell?", "...All notifications?", "Okay that's actually really nice. Stop."]]),
-    "Ask for mods": foe => nth(foe, "Ask for mods", [null, ["Okay, okay. A real one this time.", "Create. It's always Create."], ["I review mods for a living, you know.", "You could just watch the videos."]]),
-    "Heal me": foe => nth(foe, "Heal me", [null, ["Still no."], ["Heal yourself, I'm busy being a boss."]]),
-    "Golden Carrot": one(["Best food in the game by the way.", "I think..."], ["Golden Carrots. Peak food.", "...According to the wiki."], ["Best saturation in the game.", "...Don't fact check that."]),
-    "Energy Drink": one(["I used to drink like 3 of those a day!", "Fun fact ... lol."], ["I used to live off those.", "...Don't tell my doctor."], ["That's my editing fuel.", "...Was. WAS my editing fuel."]),
-    Spare: foe => nth(foe, "Spare", [[one("Do you think that little of me?", "You think I'm THAT easy?", "Spare me? SPARE ME?"), one("I should teach kids like you a lesson...", "I'll show you a lesson...", "Okay. Gloves are off..."), { text: "Let's speed things up!", sound: V.letsspeeditup }],
-      ["Again?!", "You really think I'm a pushover, huh?"], ["Keep pressing it.", "See what happens."]]), // then the attack runs at spareRush
-  },
-  // the menu's flavor line after that attack, by the same pick (otherwise the turn's own flavor)
-  reactFlavor: {
-    "Heal me": foe => nth(foe, "Heal me", [one("* Galaxi doesn't want to heal you, by the way.", "* Galaxi is pretending he can't heal."), "* Galaxi still doesn't want to heal you.", "* Galaxi is being really stubborn about this."]),
-    "Golden Carrot": one("* Galaxi is larping Minecraft wiki knowledge.", "* Galaxi is quoting a wiki he hasn't read."), "Energy Drink": one("* You think Galaxi has a caffeine addiction.", "* Galaxi's eye is twitching a little.") },
+  // what Galaxi says before his next attack, and the menu's flavor line after it, by what you picked on the menu (dialogue.js)
+  react: GALAXI_TALK.react,
+  reactFlavor: GALAXI_TALK.reactFlavor,
 
-  // lines that can come up before any attack, ahead of the react lines: retries (by how many times you've died this visit), your HP getting low,
-  // and Galaxi running out of attacks (each time the turns start over)
-  aside: ({ foe, player, turn, deaths, story, first }) => {
-    const out = [];
-    if (first && !story && deaths) out.push(...vary(deaths === 10 ? one(["...That's ten deaths.", "Are you okay? Like, genuinely?"], ["Ten deaths.", "That's... actually kind of impressive?"])
-      : [one(["Back already?"], ["Oh, you're back."], ["That was quick."]), one(["You again!", "Okay, I'll admit it. I like the attention."], ["Hi again!", "...Not that I missed you."]),
-        one(["Third time's the charm, right?", "...For me. It's the charm for me."], ["Third try!", "Lucky number three. For me."]),
-        one(["Want a hint?", "Dodge."], ["Need a tip?", "Don't get hit."]), one(["Okay, we've been here a while.", "I'm getting kinda hungry."], ["We've been at this for ages.", "Want a snack break?", "...Me neither."])][deaths - 1]
-      || any([["Respawning any%."], ["I'm putting this in a video."], ["You'll get it eventually.", "...Eventually."]])));
-    if (foe.loop && turn % window.GALAXI_BOSS.turns.length === 0) out.push(...vary(foe.loop === 1 ? one(["...", "So... I'm out of attacks.", "I didn't think you'd get this far.", "Uh... reruns!"], ["...", "So. I'm out of attacks.", "Didn't plan for you lasting this long.", "Uh... encore!"])
-      : foe.loop === 2 ? one(["Seriously? Round three?", "I'm so tired.", "Do you know how long these took to make?"], ["Round THREE?", "I'm running on fumes here.", "These took ages to make, you know."])
-      : any([["I'm gonna need a sequel."], ["Season 2 when?"], ["Okay, you're just farming me for content now."]])));
-    if (player.hp <= 6 && !foe.flags.low) { foe.flags.low = true; out.push(...any([["You're looking kinda red.", "...The heart. I mean the heart."], ["You're low!", "Not that I care. I'm the boss."]])); }
-    return out;
-  },
+  // lines that can come up before any attack: retries, low HP, out of attacks (dialogue.js)
+  aside: GALAXI_TALK.aside,
 
   // ---- Galaxi being alive: everything below is picked with pick() (no repeats until a pool runs out, never twice in a row, and it
   // remembers across retries for the whole page visit), so it's hard to hear the same line twice ----
@@ -460,80 +380,39 @@ window.GALAXI_BOSS = {
     foe.flags.perfect = 0;
     if (damage >= 8 && Math.random() < .5) return any(L.beaten);
   },
-  lines: {
-    perfect: { // you took no hits: he's impressed for one line, then covers it with a playful dig
-      pokeball: [["Wild LOSER used DODGE.", "It's super effective.", "...", "Gym leader wannabe."], ["Not even ONE?", "Pikachu, we're having words later.", "...And so are we, tryhard."],
-        ["You dodged a Poke Ball?", "You've done this before.", "...A LOT. No-lifer."], ["Okay, Pikachu's going back in the PC.", "...You can go in there too."],
-        ["That's it, I'm evolving him.", "...Wait, I don't have a Thunder Stone.", "Stop laughing."]],
-      blasters: [["You dodged the Ray of Death?", "It's called that for a REASON.", "...Show-off."], ["Not even a scratch.", "Do you ever go outside?"],
-        ["Those blasters took me ages to draw!", "And you just... walked around them.", "Rude."], ["You've DEFINITELY played Undertale before.", "...Dork."],
-        ["I'm renaming it.", "Ray of Mild Inconvenience.", "Happy now, sweatlord?"]],
-      sonic: [["Okay, you're fast.", "Not Sonic fast.", "...Sonic FAN fast. Which is worse."], ["You didn't even grab the rings?", "...Who hurt you?"],
-        ["Two lanes. TWO.", "And you still found a way to be annoying."], ["You've done Green Hill before, huh.", "...Speedrunner energy. Gross."],
-        ["Sonic would be proud.", "...Sonic has terrible taste, though."]],
-      lorem: [["You actually read all that?", "...Nerd."], ["Wait, you followed the BLUE ones?", "That was supposed to be a secret, cheater."],
-        ["Lorem ipsum, dolor sit... you're good.", "That's Latin for 'touch grass'.", "I think."], ["Do you read the terms and conditions too?", "...Of course you do."]],
-      kablooey: [["Kablooey was supposed to go kablooey ON you.", "...Party pooper."], ["Not even the big one?", "I saved the big one for last!", "Menace."],
-        ["That was my finale!", "...You're ruining my finale, goober."], ["Who taught you to dodge like that?", "...Actually, I don't wanna know."]],
-      theworld: [["You moved in stopped time?!", "That's not how The World works!", "...JoJo nerd."], ["Even DIO would've hit you by now.", "...And DIO's a loser. Like you."],
-        ["Next time I'm stopping time for longer.", "Like... nine seconds.", "...Don't correct me, wiki reader."], ["Are you a Joestar or something?", "...You've got the pose for it. Weirdo."]],
-      mario: [["Not a single hit?", "Okay, speedrunner.", "...That wasn't a compliment."], ["You beat 1-1 like it was nothing.", "...It IS 1-1, but still.", "Frame-perfect freak."],
-        ["Did you get all the coins too?", "...Don't answer that. I know you did. Completionist."], ["Thank you so much for playing my game!", "...Wait, wrong line.", "Get off my game."]],
-    },
-    streak: [["That's three no-hit attacks.", "Are you hacking?", "...Are you Sans?", "Lazybones."], ["Your keyboard's on fire, isn't it?", "...From all that practice. Touch grass."],
-      ["I'm calling the mods.", "...No, the other kind of mods.", "The ones that ban cheaters.", "Like you...", "Cheater."], ["Stop being good at my game!", "I made it!", "...Get your own game."],
-      ["Is this a no-hit run?", "Are you RECORDING this?", "...Clip farmer."]],
-    beaten: [["Ha! Felt that one?"], ["That's gonna leave a mark."], ["Maybe try dodging?", "Just a tip."], ["Don't worry, I'll edit that part out."], ["Want me to slow down?", "...Too bad."],
-      ["That's going in the highlights."], ["Oof.", "That one's going in the thumbnail."], [{ text: "I'd heal you but I don't want to.", sound: V.idhealyoubutidontwantto }],
-      ["Respawn point's that way."], ["You're playing on Hardcore, by the way.", "Did I mention that?"], ["Hey, you're doing great.", "...At getting hit."]],
-  },
+  lines: GALAXI_TALK.lines, // no-hit / beaten lines (dialogue.js)
   // one quip mid-attack (at: ms in), picked from the attack's pool
   quips: {
-    pokeball: { at: 3500, lines: ["Pikachu, focus!", "Pika pika!", "Gotta catch... you.", "Thunderbolt! No wait, Thunder!", "Who's that Pokemon? It's you. Getting hit."] },
-    blasters: { at: 4200, lines: ["Don't blink.", "Charging!", "Ray of DEATH!", "Left! No, right!", "Feel the stars!"] },
-    sonic: { at: 5000, lines: ["Faster!", "Gotta go FASTER!", "Watch the Motobug!", "Rings are for winners.", "Green Hill Zone, baby!"] },
-    kablooey: { at: 4800, lines: ["Wait for it...", "Three... two...", "Big one incoming!", "KA-", "Boom goes the star!"] },
-    theworld: { at: 4500, lines: ["WRYYY!", "ZA WARUDO!", "Muda muda muda!", "Time is MINE!", "You thought it was a normal attack, but it was me, Galaxi!"] },
-    mario: { at: 7000, lines: ["Mamma mia!", "Wahoo!", "Here we go!", "Watch the pipe!", "Let's-a go!"] },
+    pokeball: { at: 3500, lines: GALAXI_TALK.quips.pokeball },
+    blasters: { at: 4200, lines: GALAXI_TALK.quips.blasters },
+    sonic: { at: 5000, lines: GALAXI_TALK.quips.sonic },
+    kablooey: { at: 4800, lines: GALAXI_TALK.quips.kablooey },
+    theworld: { at: 4500, lines: GALAXI_TALK.quips.theworld },
+    mario: { at: 7000, lines: GALAXI_TALK.quips.mario },
   },
   // a random thought mid-attack, in place of the attack's quip (40% of the time)
   // after the crash event's reboot (foe.flags.sans) he's half SANS: most of his random thoughts are SANS's own battle lines, in SANS's blip and font
   chatter: foe => { const B = window.GALAXI_BOSS; if (foe.flags.sans && Math.random() < .6) return any(B.sansLines).map(text => ({ text, ...B.sansVoice })); return Math.random() < .4 ? any(B.chatterLines) : null; },
   sansVoice: { voice: "assets/egg/sans/txtsans.mp3", face: "comicsans" }, // face: UNDERTALE's own bitmap fnt_comicsans (battle.js BMF), not the system font
-  sansLines: [["what? you think i'm just gonna stand there and take it?"], ["heh heh heh...", "that's your fault, isn't it?"], ["you can't understand how this feels."],
-    ["... or is that just a poor excuse for being lazy...?", "hell if i know."], ["welp, it was worth a shot.", "guess you like doing things the hard way, huh?"],
-    ["you'll get bored here.", "and then, you'll finally quit."], ["i know your type."], ["it's not gonna BE your turn. ever."], ["heh heh heh... ya get it?"],
-    ["don't say i didn't warn you."], ["are you ready?"], ["here we go."]], // SANS's genocide battle lines (UNDERTALE's lang_en.json, obj_sansb / obj_sansb_body)
-  chatterLines: [["Fun fact: this fight took longer to make than my last video."], ["I should be editing right now.", "...This is more fun though."], ["Ever tried Create?", "Who are we kidding, you're on MY website.", "Of course you have..."],
-    ["My modpack crashed four times while I made this.", "Worth it."], ["Do red arrows in thumbnails still work?", "...Asking for a friend."], ["I wonder how many people found this.", "...You're one of like five."],
-    ["Cobblemon or Pixelmon?", "...Don't answer that, people get heated."], ["This would make a great Short.", "Fifteen seconds. Max."], ["If you clip this, tag me."],
-    ["I've been staring at this sprite for three hours.", "I think it's staring back."], ["Sodium or OptiFine?", "...Wrong answer. Whatever you said."], ["Render distance: 32 chunks.", "Frame rate: yes."],
-    ["Is it weird that I'm narrating my own boss fight?", "...Don't answer that either."], ["Back in my day we mined with our hands.", "...It was last week."], ["Shoutout to the people in the Discord.", "You know who you are."],
-    ["Should I add a second phase?", "...Don't give me ideas."], ["My Backrooms mod has better lighting than this fight.", "...Don't tell anyone."], ["Creepers are just misunderstood.", "Like me."],
-    ["Thanks for watching this far.", "...Wait, this isn't a video."], ["Hold on, I think I left a render going.", "...It can wait."]],
+  sansLines: GALAXI_TALK.sans,
+  chatterLines: GALAXI_TALK.chatter,
 
-  acts: [
-    { name: "Check", run: foe => nth(foe, "Check", [["* GALAXI - ATK 5 DEF 1", one("* Finds the best Minecraft mods. Even makes his own.", "* Reviews mods for a living. Has opinions.", "* Chronically online. Proud of it.")],
-      ["* GALAXI - ATK 5 DEF 1", "* Still finds the best Minecraft mods.", "* Still makes his own."], [{ text: "Who's that Pokemon?", sound: V.whosthatpokemon, bubble: true }, "* It's Galaxi.", "* It's always been Galaxi."]]) },
-    { name: "Compliment", run: foe => { foe.flags.nice = (foe.flags.nice || 0) + 1; const aha = { text: "Aha!", sound: V.ahaha, bubble: true };
-      return nth(foe, "Compliment", [[one("* You tell Galaxi his videos go hard.", "* You tell Galaxi his editing is crazy good."), aha], [one("* You tell Galaxi his thumbnails are clean.", "* You tell Galaxi his voice is soothing."), aha],
-        ["* You tell Galaxi his mods never crash.", "* ...They do, but he takes it.", aha], [one("* You tell Galaxi he's your favourite YouTuber.", "* You tell Galaxi he's the reason you got into mods."), aha]]); } },
+  acts: [ // the lines are in dialogue.js (acts)
+    { name: "Check", run: GALAXI_TALK.acts.Check },
+    { name: "Compliment", run: foe => { foe.flags.nice = (foe.flags.nice || 0) + 1; return GALAXI_TALK.acts.Compliment(foe); } },
     { name: "Subscribe", run: foe => {
-      if (foe.flags.subscribed) return foe.uses.Subscribe > 2 ? ["* You hit the bell.", "* All notifications.", { text: "Blurple!", sound: V.blurple, bubble: true }]
-        : [one("* You're already subscribed.", "* You try to subscribe again. YouTube says no."), { text: "Blurple!", sound: V.blurple, bubble: true }];
+      if (foe.flags.subscribed) return foe.uses.Subscribe > 2 ? GALAXI_TALK.acts.subscribedThird : GALAXI_TALK.acts.subscribedAgain;
       foe.flags.subscribed = true;
-      return [one("* You smash that subscribe button.", "* You hit subscribe. Hard."), { text: "Like and subscribe!", sound: V.likeandsubscribe, bubble: true }];
+      return GALAXI_TALK.acts.subscribe;
     } },
-    { name: "Ask for mods", run: foe => nth(foe, "Ask for mods", [["* You ask for a mod recommendation.", { text: "Adventure Time!", sound: V.adventuretime, bubble: true }, one("* ...that isn't a mod.", "* ...that's a cartoon.")],
-      ["* You ask for a REAL mod recommendation.", { text: "Adventure Time!", sound: V.adventuretime, bubble: true }, "* He's doing this on purpose."], ["* You ask one more time.", one("* Galaxi pretends he can't hear you.", "* Galaxi starts humming loudly.")]]) },
-    { name: "Heal me", run: foe => nth(foe, "Heal me", [["* You ask Galaxi to heal you.", { text: "I'd heal you but I don't want to.", sound: V.idhealyoubutidontwantto, bubble: true }],
-      ["* You ask Galaxi to heal you. Nicely.", { text: "I'd heal you but I don't want to.", sound: V.idhealyoubutidontwantto, bubble: true }, "* He said it the exact same way."], one(["* You beg.", "* Galaxi looks the other way."], ["* You get on your knees.", "* Galaxi checks his phone."])]) },
+    { name: "Ask for mods", run: GALAXI_TALK.acts["Ask for mods"] },
+    { name: "Heal me", run: GALAXI_TALK.acts["Heal me"] },
   ],
 
   items: [
-    { name: "Actual Diamond", short: "Diamond", heal: 10, text: { text: "Gobble Gobble!", sound: V.gobblegobble, bubble: true } },
+    { name: "Actual Diamond", short: "Diamond", heal: 10, text: GALAXI_TALK.items["Actual Diamond"]},
     { name: "Golden Carrot", short: "GldCarrot", heal: 15 },
-    { name: "Energy Drink", short: "EnergyDrk", heal: 20, verb: "drank", text: one("* You feel chronically online.", "* You can hear colours now.") },
+    { name: "Energy Drink", short: "EnergyDrk", heal: 20, verb: "drank", text: GALAXI_TALK.items["Energy Drink"]},
   ],
 
   attacks: {
@@ -678,7 +557,7 @@ window.GALAXI_BOSS = {
       let warp = null;
       const BLUE = "#003cff"; // the blue SOUL's colour (battle.js), kept the whole way through
       const PX = 196; // where the outside pipe comes up, on the box's top edge (left of Galaxi)
-      const SCREAMS = [[1700, "AUGHG!"], [2800, "OH GOD THIS HURTS!"], [4000, "HOW DID YOU DO THAT?!"], [5300, "THIS CAN'T BE HOW I GO OUT!"], [6500, "NOOOO!!"]], KO = 7000; // Galaxi's lines (his own), ms after he warps; KO: the last hit
+      const SCREAMS = GALAXI_TALK.warp.screams, KO = 7000; // his screams (dialogue.js), ms after he warps; KO: the last hit
       const pipe = (ctx, h) => { const im = img.mtiles; if (!im.naturalWidth) return; ctx.save(); ctx.beginPath(); ctx.rect(-16, -h, 32, h); ctx.clip(); // only what's grown out above the line
         ctx.drawImage(im, 16, 0, 32, 16, -16, -h, 32, 16); ctx.drawImage(im, 16, 16, 32, 16, -16, -h + 16, 32, 16); ctx.restore(); };
       const go = () => {
@@ -1081,7 +960,7 @@ window.GALAXI_BOSS = {
     // like Sans's bones made of text: white hurts, and the blue words make a winding safe path to follow (see 4).
     lorem(a) {
       const B = a.box, VOICE = "assets/egg/voice/galaxi-blip.mp3", NARRATOR = "assets/egg/sfx/txt1.mp3";
-      const FAKE = any(["* Galaxi is lost in thought.", "* Galaxi is thinking really hard.", "* Galaxi is staring into space."]), NEW = any(["I'm gonna try something new.", "Let me try something.", "Wait. New idea."]); // NEW is his speech bubble // Claude placeholders for Galaxi to reword
+      const FAKE = any(GALAXI_TALK.lorem.fake), NEW = any(GALAXI_TALK.lorem.idea); // NEW is his speech bubble (both in dialogue.js)
       const HAND = { x: 373, y: 148 }; // his raised hand on the sprite (pixel 61, 44 at 2x)
       const CW = 16; // the box text is UNDERTALE's fnt_main, written 16px a letter (a.mainText)
       // 1. the fake menu, then 2. Galaxi hijacking the text box. Typed like the real box text (32px, 33ms a letter, a sound every 2nd)
@@ -1275,12 +1154,11 @@ window.GALAXI_BOSS = {
     },
   },
 
-  // onWin: his last words, then { dust: true } turns him to dust like an UNDERTALE monster (he's gone after it), then the box lines
-  // (foe.flags.warp: beaten by the Mario warp secret: he's done his screaming, so no "Good grief.", and the narrator gets scared too: WARP_END, above GALAXI_BOSS)
-  onWin: foe => [...(foe.flags.warp ? [] : [{ text: "Good grief.", sound: V.goodgrief, bubble: true }]), ...(foe.flags.nice ? [one("* Galaxi feels kind of betrayed.", "* Galaxi did NOT see that coming.")] : []), { text: "Thanks for watching!", sound: V.thanksforwatching, bubble: true }, { dust: true }, "* YOU WON!", ...(foe.flags.warp ? WARP_END : ["* You earned 0 EXP and killed Galaxi.", "* He's gone.", "* ...Forever."])],
-  onSpare: foe => [{ text: "This boss thing is fun!", sound: V.thidbossthingisfun, bubble: true }, "* YOU WON!", one("* You spared Galaxi.", "* You and Galaxi are friends now. Probably."), { text: "Thanks for watching!", sound: V.thanksforwatching, bubble: true }],
-  notSpareable: { text: "You're joking, right?", sound: V.yourejokingright, bubble: true },
-  onFlee: { text: "You're kidding!", sound: V.yourekidding, bubble: true },
-  onDeath: "Eventuality!",
+  // onWin: his last words, dust, then the box lines; onSpare, onFlee, onDeath: see endings in dialogue.js
+  onWin: GALAXI_TALK.endings.onWin,
+  onSpare: GALAXI_TALK.endings.onSpare,
+  notSpareable: GALAXI_TALK.endings.notSpareable,
+  onFlee: GALAXI_TALK.endings.onFlee,
+  onDeath: GALAXI_TALK.endings.onDeath,
   onDeathSound: V.eventuality,
 };

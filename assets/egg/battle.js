@@ -7,7 +7,7 @@
  *
  * Sound effects are UNDERTALE's own (assets/egg/sfx/, from Galaxi's copy, credited in the page footers). Fonts:
  * 8-bit Operator (dialogue) and Determination Sans (buttons/HP). Heart, icons and GAME OVER are drawn in code.
- * All the content (dialogue, attacks, acts, items) lives in boss.js. See the guide at the top of that file.
+ * All the content (attacks, acts, items) lives in boss.js and every line in dialogue.js. See the guide at the top of boss.js.
  */
 (() => {
   // UNDERTALE's numbers (obj_heart, obj_battlecontroller, SCR_BORDERSETUP; 30fps frames): the SOUL moves 4px a frame (2 holding X), 30 frames of
@@ -32,6 +32,50 @@
   };
 
   let seenOpening = false, deaths = 0; // the opening dialogue plays once per page visit (R on the death screen replays it); deaths: this page visit
+  // His battle sprite as layers: the body as drawn, a head that swaps face and talks, bobbing antennae and his sparkles.
+  // boss.rig is the folder of body.png and faces.png (one 97x90 cell a face, in FACES order; top row mouth shut, bottom row talking).
+  // The art sits 14px inside each cell; coordinates below are pixels of boss.sprite.
+  const FACES = ["neutral", "blink", "happy", "smug", "wink", "angry", "sad", "shocked", "laugh", "hurt", "dizzy", "serious", "star eye", "nervous"];
+  function galaxiRig(img, dir) {
+    const body = img(dir + "body.png"), faces = img(dir + "faces.png"), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const STARS = [[53, 5, 1], [12, 15, 1], [65, 25, 1], [10, 26, 1], [57, 27, 1], [2, 28, 1], [62, 31, 2], [7, 32, 2]], HANDS = [[6, 42], [62, 42]];
+    const ANT = ["25,5 26,5 24,6 27,6 24,7 27,7 24,8 25,8 26,8 23,9 25,9", "38,5 39,5 37,6 40,6 37,7 40,7 38,8 39,8 40,8 39,9 41,9"].map(a => a.split(" ").map(p => p.split(",").map(Number)));
+    let parts = [], last = 0, hop = -1; // hop: which jump he is on (-1: on the ground)
+    return { ready: () => body.naturalWidth && faces.naturalWidth,
+      draw(ctx, X, Y, k, clock, face, talking) {
+        const f = calm ? 0 : Math.floor(clock / (1000 / 30)), put = (x, y, w, h) => ctx.fillRect(X + x * k, Y + y * k, w * k, h * k);
+        const star = (x, y, n) => { put(x, y, 1, 1); if (n >= 1) { put(x - 1, y, 3, 1); put(x, y - 1, 1, 3); } if (n >= 2) { put(x - 2, y, 5, 1); put(x, y - 2, 1, 5); put(x - 1, y - 1, 3, 3); } };
+        const cell = (im, i, row, dy) => ctx.drawImage(im, i * 97, row * 90, 97, 90, X - 14 * k, Y + (dy - 14) * k, 97 * k, 90 * k);
+        // the body stays planted; only the head lifts a pixel (quicker laughing, slower sad)
+        // happy and talking ("Go, Pikachu!"): he hops, and each landing bursts a flat ring of sparkles from his feet
+        const jumping = !calm && face === "happy" && talking, n = jumping ? Math.floor(f / 6 / Math.PI) : -1;
+        const air = jumping ? Math.round(-Math.abs(Math.sin(f / 6)) * 5) : 0;
+        if (hop >= 0 && n !== hop) for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a);
+          parts.push({ x: 34 + c * 8, y: 74 + sn * 2, vx: c * 3.4, vy: sn * .9, age: 0, life: 10, max: i % 3 ? 1 : 2 }); }
+        hop = n;
+        const hy = air || (calm ? 0 : (face === "laugh" ? Math.floor(f / 3) % 2 : face === "sad" ? Math.sin(f / 18) > .5 : Math.sin(f / 9) > 0) ? -1 : 0);
+        ctx.save(); ctx.fillStyle = "#fff";
+        STARS.forEach(([x, y, r], i) => { const p = calm ? 99 : (f + i * 23) % 96; star(x, y + (calm ? 0 : Math.round(Math.sin(f / 14 + i))), Math.max(0, p < 32 ? [r - 1, 0, 0, r - 1, r, r + 1, r + 1, r][p >> 2] : r)); });
+        cell(body, 0, 0, air);
+        const name = face === "neutral" && !talking && !calm && f % 110 < 4 ? "blink" : face;
+        cell(faces, Math.max(0, FACES.indexOf(name)), talking && Math.floor(f / 3) % 2 ? 1 : 0, hy);
+        if (!calm) ANT.forEach((px, i) => { const dy = Math.round(Math.sin(f * (face === "laugh" ? 3 : 1) / 17 + i * 1.3) * .6); if (!dy) return;
+          ctx.fillStyle = "#fff"; px.forEach(([x, y]) => put(x, y + hy, 1, 1)); ctx.fillStyle = "#000"; px.forEach(([x, y]) => { put(x, y + hy + dy, 1, 1); if (dy < 0 && y === 9) put(x, y + hy, 1, 1); }); });
+        ctx.fillStyle = "#fff";
+        if (face === "star eye") star(41, 30 + hy, calm ? 1 : f % 32 < 28 ? [1, 0, 0, 1, 1, 1, 1][(f % 32) >> 2] : 1);
+        // little sparkles his hands shed
+        if (!calm) { if (f < last || f - last > 6) last = f - 1;
+          while (last < f) { last++;
+            if (last % 14 === 0) HANDS.forEach(([x, y], i) => parts.push({ x, y, vx: (i ? .45 : -.45), vy: -.3, age: 0, life: 30, max: 2 }));
+            for (const q of parts) { q.x += q.vx; q.y += q.vy; q.vx *= .93; q.vy *= .93; q.age++; }
+            parts = parts.filter(q => q.age < q.life); } }
+        parts.forEach(q => star(Math.round(q.x), Math.round(q.y), Math.round(Math.sin(Math.PI * q.age / q.life) * q.max)));
+        ctx.restore();
+      } };
+  }
+  // the face he wears during each attack (a line can override it with mood: "<face>")
+  const ATTACK_FACE = { pokeball: "happy", blasters: "serious", kablooey: "laugh", theworld: "star eye", comments: "smug", lorem: "wink" };
+
   window.startBattle = function (boss, base, test) { // test: { turn: n } skips the opening and menu and starts that turn's attack (for quick checks)
     if (document.getElementById("ut-battle")) return;
     // ---------- page overlay + canvas (scaled to fit, whole numbers when there's room so pixels stay crisp) ----------
@@ -52,7 +96,7 @@
 
     // ---------- images ----------
     const img = src => { const i = new Image(); i.src = src.startsWith("http") ? src : base + src; return i; };
-    const sprite = img(boss.sprite), images = {}; let foeSprite = sprite; // foeSprite: what he looks like right now (api.setSprite)
+    const sprite = img(boss.sprite), images = {}, rig = boss.rig && galaxiRig(img, boss.rig); let foeSprite = sprite; // foeSprite: what he looks like right now (api.setSprite)
     for (const [k, v] of Object.entries(boss.images || {})) images[k] = img(v);
     const ui = { gameover: img("assets/egg/ui/gameover.png"), bubble: img("assets/egg/ui/blconwdshrt.png"), hpname: img("assets/egg/ui/hpname.png"), dmgnum: img("assets/egg/ui/dmgnum_o.png"), miss: img("assets/egg/ui/dmgmiss_o.png"), // UNDERTALE's, from Galaxi's copy
       bt: { FIGHT: img("assets/egg/ui/fightbt.png"), ACT: img("assets/egg/ui/talkbt.png"), ITEM: img("assets/egg/ui/itembt.png"), MERCY: img("assets/egg/ui/sparebt.png") }, // 110x42, frame 2 = selected
@@ -257,7 +301,7 @@
     // text in the main box: lines typed out one by one, Z to advance, then cb()
     function say(lines, cb) { queue = [].concat(vary(lines)).filter(Boolean); after = cb; state = "text"; nextLine(); }
     function startLine(l) { l = vary(l); if (l && l.text && l.text.oneOf) l = { ...l, text: vary(l.text) }; /* { text: one(...) } works too */ const snd = lineSound(l); if (snd) play(snd, boss.voiceVolume ?? 1); if (l && typeof l.at === "function") try { l.at(); } catch (e) { console.error(e); } // at: an event's cue, run as the line starts
-      return { text: lineText(l), n: 0, t: 0, quiet: !!snd, go: !!(l && l.go), shake: !!(l && l.shake), voice: l && l.voice, face: l && l.face }; } // voice / face: a line in someone else's voice blip and font (e.g. SANS)
+      return { text: lineText(l), n: 0, t: 0, quiet: !!snd, go: !!(l && l.go), shake: !!(l && l.shake), voice: l && l.voice, face: l && l.face, mood: l && l.mood }; } // voice / face: a line in someone else's voice blip and font (e.g. SANS)
     // a Galaxi speech line; one marked go: true starts the attack as it's said, and its bubble stays up a moment during the attack
     function talkLine(l, rest) { talk = startLine(l); talk.rest = rest; if (talk.go) { bubble = { ...talk, life: 1600 }; talk = null; const cb = after; after = null; cb(); } }
     function nextLine() { if (!queue.length) { const cb = after; after = null; return cb && cb(); }
@@ -266,7 +310,7 @@
       if (l && l.bubble) { typing = null; state = "talk"; hit.clear(); tap = null; // the Z that got here doesn't also skip the bubble
         const cb = after; after = () => { state = "text"; after = cb; nextLine(); }; return talkLine(l, []); } // bubble: true = Galaxi says it in his speech bubble, then the box text carries on
       typing = startLine(l); }
-    function toMenu() { bubble = null; state = "menu"; sub = null; soul.inv = 0; box.tw = MW; box.th = MH; shown = { text: "", n: 0, t: 0 };
+    function toMenu() { bubble = null; foe.mood = null; state = "menu"; sub = null; soul.inv = 0; box.tw = MW; box.th = MH; shown = { text: "", n: 0, t: 0 };
       if (menuHooks.length) { const labels = btns.map(b => b.t), was = Object.fromEntries(btns.map(b => [b.t, b.x])); btnLabels = [...labels]; try { menuHooks.shift()(labels); } catch (e) { console.error(e); }
         btns.forEach((b, i) => { b.t = labels[i]; b.from = was[b.t]; }); btnAt = clock; } } // an event rearranging the menu: each label slides to its new spot (put back at the next enemy turn)
     let btnAt = -1e9; // when the buttons last moved (they hop to their new spots over 450ms)
@@ -320,6 +364,7 @@
       if (foe.hp <= 0) return win();
       const t = boss.turns[turn % boss.turns.length]; foe.loop = Math.floor(turn / boss.turns.length); turn++; // loop: how many times he's run out of attacks
       const fl = v => { v = typeof v === "function" ? v(foe, player) : v; return vary(Array.isArray(v) ? (boss.pick ? boss.pick(v) : v[Math.floor(Math.random() * v.length)]) : v); }; // a list of flavor lines: one at random (boss.pick: no repeats)
+      foe.mood = ATTACK_FACE[t.attack] || null;
       flavor = vary(firstFlavor) || fl((boss.reactFlavor || {})[foe.last]) || fl(t.flavor) || flavor; firstFlavor = null;
       triggerEvent(t);
       if (t.sneak) { firstTurn = false; ready = t; return dodge(t); } // sneak: no speech, no box resize, no heart glide; the attack runs the show (it starts looking like the menu)
@@ -401,7 +446,7 @@
     // the death screen's whole timeline in one place, so the fake one (events/fakeover.js) is the real one frame for frame:
     // update(t, dt) plays its sounds and types the line, draw(t) draws it all over black. t: ms since the heart froze
     function deathScreen(sx, sy) {
-      const sh = Array.from({ length: 6 }, (_, i) => ({ vx: (i - 2.5) * 1.3 + Math.random() - .5, vy: -3 - Math.random() * 2 })), done = {}, line = { text: vary(boss.onDeath) || "Stay determined!", n: 0, t: 0 };
+      const sh = Array.from({ length: 6 }, (_, i) => ({ vx: (i - 2.5) * 1.3 + Math.random() - .5, vy: -3 - Math.random() * 2 })), done = {}, line = { text: vary(boss.onDeath) || GALAXI_TALK.box.died, n: 0, t: 0 };
       const once = (t, k, at, fn) => { if (t >= at && !done[k]) { done[k] = true; fn(); } };
       return { line,
         update(t, dt) { once(t, "crack", 650, sfx.crack); once(t, "shatter", 1450, sfx.shatter); once(t, "voice", 4000, () => boss.onDeathSound && play(boss.onDeathSound, boss.voiceVolume ?? 1));
@@ -727,16 +772,16 @@
       if (name === "FIGHT") sub = { options: [{ label: boss.name, color: foe.spare >= (boss.spareAt || 1) ? YELLOW : "#fff" }], cols: 1, pick: () => { picked("FIGHT"); state = "aim"; aim = { x: 22, v: (11 + Math.random() * 2) / F }; } };
       if (name === "ACT") sub = { options: boss.acts.map(a => ({ label: a.name, act: a })), pick: o => { picked(o.act.name); const r = o.act.run(foe, player); say(r, enemyTurn); } };
       if (name === "ITEM") {
-        if (!player.items.length) { say("* You have no items left.", toMenu); return; }
+        if (!player.items.length) { say(GALAXI_TALK.box.noItems, toMenu); return; }
         sub = { page: true, options: player.items.map(i => ({ label: i.short || i.name, item: i })), pick: (o, i) => {
           picked(o.item.name); player.items.splice(i, 1); player.hp = Math.min(player.max, player.hp + o.item.heal); sfx.heal();
-          say([`* You ${o.item.verb || "ate"} the ${o.item.name}.`, player.hp >= player.max ? "* Your HP was maxed out." : `* You recovered ${o.item.heal} HP!`].concat(o.item.text || []), enemyTurn);
+          say([GALAXI_TALK.box.ate(o.item.verb || "ate", o.item.name), player.hp >= player.max ? GALAXI_TALK.box.maxed : GALAXI_TALK.box.healed(o.item.heal)].concat(o.item.text || []), enemyTurn);
         } };
       }
       if (name === "MERCY") sub = { options: [{ label: "Spare", color: foe.spare >= (boss.spareAt || 1) ? YELLOW : "#fff" }, { label: "Flee" }], cols: 1, pick: (o, i) => { picked(o.label);
-        if (i === 1) { sfx.flee(); return say(boss.onFlee || "* You fled.", exit); }
+        if (i === 1) { sfx.flee(); return say(boss.onFlee || GALAXI_TALK.box.fled, exit); }
         if (foe.spare >= (boss.spareAt || 1)) { const l = vary([].concat(boss.concede?.spared || [])); /* spared can be a one(...) of whole exchanges */ if (!l.length) return spare(); state = "talk"; after = spare; return talkLine(l.shift(), l); }
-        say(boss.notSpareable || "* ...", enemyTurn);
+        say(boss.notSpareable || GALAXI_TALK.box.cantSpare, enemyTurn);
       } };
     }
 
@@ -767,8 +812,13 @@
       const bob = Math.round(Math.sin(clock / 500) * 2) * (boss.spriteScale || 2); // bobs in whole sprite pixels
       if (sprite.complete && sprite.naturalWidth && !foe.gone && !(cur && cur.mods.hideFoe)) { // (spared, he stays: only killing him dusts him). mods.hideFoe: an event drawing him somewhere else
         const k = boss.spriteScale || 2, w = sprite.naturalWidth * k, h = sprite.naturalHeight * k, // (a swapped sprite is drawn in the same frame as the normal one)
-          X = Math.round(320 - w / 2 + sx), Y = Math.round(212 - h + bob);
-        if (foe.dust) drawDust(X, Y, k); else ctx.drawImage(foeSprite.naturalWidth ? foeSprite : sprite, X, Y, w, h);
+          X = Math.round(320 - w / 2 + sx), floor = Math.round(Math.min(212, BOT + box.oy - box.h - 14)), Y = floor - h + bob; // his feet always clear the top of the box, however tall it grows
+        if (foe.dust) drawDust(X, Y, k);
+        else if (rig && rig.ready() && foeSprite.src === sprite.src) { // his normal self: the rig (a swapped sprite is drawn as it is)
+          const sb = state === "talk" ? talk : bubble, mine = sb && !sb.voice; // someone else's voice (e.g. SANS) doesn't move his mouth
+          const face = foe.shake > 0 ? "hurt" : (mine && sb.mood) || (foe.spared || foe.spare === Infinity ? "sad" : mine && foe.last === "Compliment" ? "nervous" : foe.mood || "neutral");
+          rig.draw(ctx, X, floor - h, k, clock, face, !!(mine && sb.n < sb.text.length));
+        } else ctx.drawImage(foeSprite.naturalWidth ? foeSprite : sprite, X, Y, w, h);
       }
       const fw = sprite.naturalWidth * (boss.spriteScale || 2) || 200, fh = sprite.naturalHeight * (boss.spriteScale || 2) || 150, ftop = 212 - fh; // his size on screen (the HP bar is as wide as him)
       for (const f of fx) {
