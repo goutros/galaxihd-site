@@ -1,4 +1,5 @@
 const ME = new URL(document.currentScript.src), ROOT = new URL(".", ME).href; // site.js sits at the site root: every page finds assets from here
+const okId = v => /^[\w-]{11}$/.test(v && v.id); // only real YouTube ids reach thumbnail/embed URLs
 const BUILD = ME.search; // "?v=..." from the page's own <script> tag, passed on to the egg scripts so a new publish is never served stale
 // video grids: skeleton tiles while loading, thumbnails fade in, the YouTube player only loads on click.
 // One video plays at a time; it opens full-width in the top row of its box, the other tiles slide around
@@ -325,7 +326,7 @@ const BUILD = ME.search; // "?v=..." from the page's own <script> tag, passed on
     strip.prepend(...Array.from({ length: 4 }, () => Object.assign(document.createElement("figure"), { className: "vid skel-tile", innerHTML: '<div class="thumb skel"></div><div class="skel skel-line"></div>' })));
     let list;
     try {
-      list = (await Promise.all(strip.dataset.src.split(",").map(async u => (await fetch(u.trim(), { cache: "no-store" })).json()))).flat();
+      list = (await Promise.all(strip.dataset.src.split(",").map(async u => (await fetch(u.trim(), { cache: "no-store" })).json()))).flat().filter(okId);
       if (strip.dataset.sort === "views") list.sort((x, y) => y.views - x.views);
       list = list.slice(0, 7);
     }
@@ -358,7 +359,7 @@ const BUILD = ME.search; // "?v=..." from the page's own <script> tag, passed on
     grid.innerHTML = '<figure class="vid"><div class="thumb skel"></div><div class="skel skel-line"></div><div class="skel skel-line short"></div></figure>'.repeat(Math.ceil(grid.show / cols(grid)) * cols(grid));
     let list;
     try {
-      const lists = await Promise.all(grid.dataset.src.split(",").map(async u => (await fetch(u.trim(), { cache: "no-store" })).json()));
+      const lists = (await Promise.all(grid.dataset.src.split(",").map(async u => (await fetch(u.trim(), { cache: "no-store" })).json()))).map(l => l.filter(okId));
       const seen = new Set();
       list = lists.flat().sort((a, b) => b.published.localeCompare(a.published)).filter(v => !seen.has(v.id) && seen.add(v.id));
       if (grid.dataset.limit) list = list.slice(0, +grid.dataset.limit);

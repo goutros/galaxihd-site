@@ -5,3 +5,4 @@
 - Under 800px the menu button floats (fixed 12-60px) over the page top. The header card's avatar sits in that corner, so .hero gets margin-top: 52px at every width < 800px, not only phones (561-640 and 700-799 overlapped). Test widths with hidden iframes, the pane resets sizes.
 - Testing the avatar mining egg in a browser starts the boss music out loud: don't trigger it in an automated check without muting first (`AudioContext.prototype.resume` stubbed, or close the tab straight after). (2026-12-12)
 - `.pill` sets `white-space: nowrap` further down style.css, so a wrap override needs `.pill.tier-go`, not `.tier-go`. (2026-12-12)
+- The pages carry a Content-Security-Policy meta tag (2026-12-22): no inline <script> (put JS in a file), and a new outside host (embed, API, font, image CDN) must be added to the CSP on every page or the browser silently blocks it.

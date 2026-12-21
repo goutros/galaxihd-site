@@ -1,0 +1,2 @@
+# GitHub Pages: Jekyll skips dot-folders by default; serve security.txt
+include: [".well-known"]

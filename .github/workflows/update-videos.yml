@@ -13,8 +13,9 @@ concurrency:   # one run at a time, so two runs never race to push
 jobs:
   update:
     runs-on: ubuntu-latest
+    timeout-minutes: 15   # a hung YouTube fetch can't burn Actions minutes for hours
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0, pinned to a commit so a moved tag can't run new code with write access
       - run: python3 update_videos.py
       - run: pip install pillow
       - run: python3 update_fanart.py

@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://i.ytimg.com; frame-src https://www.youtube-nocookie.com; connect-src 'self' https://api.socialcounts.org; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0c1838" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#050b1d" media="(prefers-color-scheme: dark)">
@@ -21,7 +23,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Oxanium:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../style.css?v=202612130520">
+<link rel="stylesheet" href="../style.css?v=202612220900">
 </head>
 <body>
 <header class="top" id="top">
@@ -212,18 +214,7 @@
     <div class="cta"><button class="pill cta-hire" disabled>Got it</button></div>
   </form>
 </dialog>
-<script>
-{
-  const layer = () => ["cursor", "fx"].map(id => document.getElementById(id)).filter(Boolean); // a modal sits in the top layer, so the star cursor + sparkles ride inside it while open
-  const t = document.getElementById("terms"), openTerms = () => { t.showModal(); t.append(...layer()); };
-  document.querySelectorAll("[data-terms]").forEach(a => a.addEventListener("click", e => { e.preventDefault(); openTerms(); }));
-  t.addEventListener("close", () => document.body.append(...layer()));
-  const ok = t.querySelector("button"), agree = t.querySelector("[name=agree]");
-  agree.addEventListener("change", () => ok.disabled = !agree.checked); // can't close until they tick it (stays ticked for the visit)
-  t.addEventListener("cancel", e => { if (!agree.checked) e.preventDefault(); }); // Esc
-  t.addEventListener("click", e => { if (e.target === t && agree.checked) t.close(); });
-}
-</script>
-<script src="../site.js?v=202612130520"></script>
+<script src="terms.js?v=202612220900"></script>
+<script src="../site.js?v=202612220900"></script>
 </body>
 </html>
