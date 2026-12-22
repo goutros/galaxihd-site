@@ -776,3 +776,168 @@
   .book input { width: 18px; height: 18px; accent-color: var(--hire); flex: none; }
   .book .cta-hire { background: var(--hire); }
   .book { max-height: calc(100dvh - 24px); overflow-y: auto; } /* short screens: the popup scrolls instead of clipping */
+
+  /* ==== HOME ====
+     One system for the whole page (body.home only, so the other pages stay as they are).
+     Spacing scales smoothly with the space there is, so there are no per-device numbers to keep in step:
+       --gap   between sections            40 → 72px
+       --near  things that belong together 24 → 40px  (the code banner; blocks inside a card)
+       --head  a title and its content     16 → 24px
+       --pad   inside the big cards        20 → 48px
+       --tile  between tiles               12 → 16px
+     Layouts switch on the width of the page column (@container page), not the screen, so an open menu counts too.
+     text .85 / .95 / 1.2 / 1.75rem · cards 24px corners, tiles 14px · everything starts on the same left edge */
+  .home { --edge: rgba(255, 255, 255, .14); --panel: #12244a; --muted: #a9bddb;
+    --gap: clamp(40px, 26px + 3.4vw, 72px); --near: clamp(24px, 18px + 1.6vw, 40px); --head: clamp(16px, 13px + .8vw, 24px);
+    --pad: clamp(20px, 9px + 3vw, 48px); --tile: clamp(12px, 11px + .4vw, 16px); --side: max(16px, env(safe-area-inset-left), env(safe-area-inset-right)); }
+  .home main { max-width: calc(1080px + 2 * var(--side)); padding-inline: var(--side); gap: var(--gap); container: page / inline-size; }
+  .home h2 { font-size: clamp(1.4rem, 1.25rem + .7vw, 1.75rem); line-height: 1.15; margin: 0; }
+  .home .section-head, .home #shorts .section-head { align-items: center; margin-bottom: var(--head); min-height: 36px; }
+  .home #latest, .home #shorts { padding: 0; overflow: visible; border-radius: 0; }
+  .home .ghost { visibility: hidden; } /* the Shorts wheel still needs the spacers, nobody needs to see empty cards */
+  .home .sponsor { margin-block: calc(var(--near) - var(--gap)); } /* the code belongs to the header above and the videos below: closer than a full section gap */
+  .home .sponsor:has(+ #latest) { margin-bottom: calc((var(--near) - var(--gap)) / 2); }
+  .home .text-link { font-size: .95rem; padding-block: 8px; }
+  .home .text-link:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; border-radius: 4px; }
+
+  /* header: name, what I do, proof, then one main button. Wide: big avatar beside the text. Narrower: avatar + name on top, the rest under it */
+  .home .hero { display: grid; grid-template-columns: auto 1fr; grid-template-rows: 1fr repeat(5, auto) 1fr; column-gap: 84px; align-items: center; padding: var(--pad) var(--pad) var(--pad) 76px; } /* the 1fr rows keep the text centred beside the taller avatar */
+  .home .hero .profile, .home .hero .hero-body { display: contents; }
+  .home .hero .hero-sky { height: 150px; }
+  .orbit { position: relative; isolation: isolate; grid-row: 1 / -1; width: 280px; height: 280px; }
+  .home .orbit .avatar { position: relative; z-index: 1; display: block; width: 100%; height: 100%; border-width: 4px; border-radius: 20%; }
+  .ring { position: absolute; left: 50%; top: 50%; translate: -50% -50%; image-rendering: pixelated; pointer-events: none; max-width: none; }
+  .ring.back { z-index: 0; } .ring.front { z-index: 2; }
+  .home .hero .id { grid-column: 2; grid-row: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 0; }
+  .home .hero .name { height: 60px; margin-left: -5px; } /* the image has a sliver of empty space on its left */
+  .home .hero .cf-badge { font-size: .8rem; padding: 5px 12px 5px 10px; }
+  .home .hero .cf-badge svg { height: 12px; }
+  .home .hero .tagline { grid-column: 2; grid-row: 3; margin-top: 16px; font-size: 1.2rem; line-height: 1.4; text-wrap: balance; }
+  .home .hero .chips { grid-column: 2; grid-row: 4; margin-top: 16px; gap: 8px 24px; }
+  .home .hero .chips li { padding: 0; border: 0; background: none; box-shadow: none; font-size: .95rem; }
+  .home .hero .chips b { font-size: 1.2rem; }
+  .home .hero .cta { grid-column: 2; grid-row: 5; display: flex; flex-wrap: wrap; gap: 12px 16px; padding: 0; margin-top: 24px; }
+  .home .hero .cta-fan { min-height: 52px; padding: 12px 36px; font-size: 1.1rem; }
+  .home .hero .cta-ghost { min-height: 52px; padding: 12px 24px; }
+  .home .hero .socials { grid-column: 2; grid-row: 6; margin-top: 24px; }
+
+  /* video and Short cards: the same navy glass tile in light and dark (they always sit on the night sky) */
+  .home #latest .vid, .home #shorts .vid { border-radius: 14px; background: var(--panel); box-shadow: 0 0 0 1px var(--edge), 0 10px 24px rgba(0, 0, 0, .25); }
+  .home #latest .vid figcaption, .home #shorts .vid figcaption { padding: 12px 14px 14px; background: none; color: #f2f8ff; font-size: .95rem; }
+  .home #latest .vid time, .home #shorts .vid time { margin-top: 4px; font-size: .85rem; }
+  .home #latest .vid:hover { box-shadow: 0 0 0 1px rgba(143, 227, 255, .55), 0 10px 24px rgba(0, 0, 0, .25); }
+
+  /* latest videos: the newest one leads, two beside it, four under */
+  .home .grid.feature { grid-template-columns: repeat(24, 1fr); grid-auto-flow: row; gap: var(--tile); }
+  .feature .vid { grid-column: span 6; min-width: 0; }
+  .feature .vid:nth-child(1) { grid-column: span 17; grid-row: span 2; }
+  .feature .vid:nth-child(2), .feature .vid:nth-child(3) { grid-column: span 7; }
+  .home #latest .feature .vid:first-child figcaption { padding: 16px 20px 20px; font-size: clamp(1.15rem, 1rem + .7vw, 1.5rem); line-height: 1.2; }
+  .home #latest .feature .vid:first-child time { margin-top: 6px; font-size: .95rem; }
+  .feature .vid:first-child .thumb::after { width: 76px; height: 52px; border-radius: 14px; background-size: 30px; }
+
+  /* the wheel keeps 10px above and 18px below its cards for the tilt and shadows: taken back here so the gaps you see match every other section */
+  .home .shorts.coverflow { margin-block: -10px -18px; }
+
+  .home .discord.galaxi { padding: 16px clamp(16px, 6px + 2vw, 28px); gap: clamp(12px, 8px + 1.2vw, 24px); }
+  .home .gx-text strong { font-size: clamp(1.05rem, .9rem + .8vw, 1.5rem); }
+  .home .gx-sub { font-size: clamp(.85rem, .8rem + .2vw, .95rem); }
+  .home .discord-go { min-height: 44px; display: inline-flex; align-items: center; padding: 0 20px; font-size: .95rem; }
+
+  /* work with me: same left edge as everything above it. Every block inside is --near apart, text that belongs to a block is 8 to 16px from it */
+  .home .work { display: grid; gap: var(--near); padding: var(--pad); }
+  .home .work > * { margin: 0; min-width: 0; }
+  .home .work .lead { margin-top: calc(var(--head) - var(--near)); font-size: clamp(1.05rem, 1rem + .3vw, 1.2rem); line-height: 1.5; text-align: left; text-wrap: pretty; }
+  .home .work .stats { grid-template-columns: 2fr 1fr 1fr; gap: var(--tile); margin: 0; }
+  .home .work .stats > div, .home .work .stats > .big { grid-column: auto; display: flex; flex-direction: column; justify-content: flex-end; padding: 20px 24px; font-size: .95rem; text-align: left; }
+  .home .work .big .stat { font-size: min(4.2rem, 24cqi); }
+  .home .audience { margin: 0; text-align: left; }
+  .home .audience ul { justify-content: flex-start; gap: 8px 24px; font-size: .95rem; }
+  .home .audience-h, .home .brands-h { margin: 0 0 12px; font-size: .95rem; letter-spacing: 0; text-transform: none; }
+  .home .brands { margin: 0; }
+  .home .brands-h::before { display: none; }
+  .home .brand-row:not(.scroll) { justify-content: flex-start; }
+  .home .brand-row:not(.scroll) li:first-child { padding-left: 0; }
+  .home .work .skills { justify-content: flex-start; margin: 0; gap: 8px; }
+  .home .work .skills li { margin: 0; }
+  .home .work .open { margin: 0; font-size: .95rem; line-height: 1.5; text-align: left; }
+  .home .work .open + .cta { margin-top: calc(16px - var(--near)); }
+  .home .work .cta { display: flex; flex-wrap: wrap; gap: 12px 16px; }
+  .home .work .cta .pill { min-height: 52px; padding: 12px 32px; }
+  .home .work .cta + .avail { justify-content: flex-start; text-align: left; margin-top: calc(16px - var(--near)); line-height: 1.5; }
+
+  @media (min-width: 1280px) { .home main { padding-top: 56px; } } /* room beside the menu button, so the header can sit higher */
+  @media (width < 800px) { .home .hero { margin-top: 56px; } } /* the menu button is 12px from the top; the header starts 12px under it */
+  @media (1332px <= width < 1584px) { .menu-open body.home { padding-left: 236px; } } /* this page is wider, so the open menu needs the push for longer */
+
+  /* no room for the avatar beside all the text: avatar + name on top, everything else lines up under the avatar */
+  @container page (width < 940px) {
+    .home .hero { --av: clamp(88px, 46cqi - 44px, 168px); grid-template-rows: none; column-gap: calc(var(--av) * .2 + 8px); /* the ring reaches 18% past the avatar, on the left it fits in the padding */ padding: var(--pad); }
+    .home .hero .hero-sky { height: clamp(90px, 60px + 10cqi, 130px); }
+    .orbit { grid-row: 1; width: var(--av); height: var(--av); }
+    .home .hero .id { grid-row: 1; flex-direction: column; align-items: flex-start; gap: 10px; }
+    .home .hero .name { height: clamp(26px, 9cqi, 56px); margin-left: -3px; }
+    .home .hero .tagline, .home .hero .chips, .home .hero .cta, .home .hero .socials { grid-column: 1 / -1; grid-row: auto; }
+    .home .hero .tagline { margin-top: var(--head); }
+    .home .work .stats { grid-template-columns: 1fr 1fr; }
+    .home .work .stats > .big { grid-column: 1 / -1; }
+    .feature .vid:nth-child(n) { grid-column: span 12; grid-row: auto; }
+    .feature .vid:nth-child(1) { grid-column: 1 / -1; }
+  }
+
+  /* phones: the menu is a list with words, not a row of bare icons */
+  @media (width < 800px) {
+    .home .panel.glass { top: calc(max(12px, env(safe-area-inset-top)) + 56px); left: max(12px, env(safe-area-inset-left)); width: min(280px, calc(100% - 24px)); padding: 8px; gap: 2px; grid-auto-flow: row;
+      background: #12244a; border: 1px solid rgba(255, 255, 255, .22); box-shadow: 0 16px 40px rgba(0, 0, 0, .5); }
+    .home .panel a, .home .panel a.sec { display: flex; justify-content: flex-start; width: auto; height: auto; min-height: 48px; padding: 0 14px; gap: 12px; border: 0; border-radius: 12px; font-size: 1rem;
+      background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+    .home .panel a.sec { min-height: 44px; padding-left: 48px; font-size: .95rem; }
+    .home .panel a[aria-current] { background: rgba(46, 197, 245, .2); }
+    .home.home .panel a:focus-visible { box-shadow: inset 0 0 0 2px var(--focus); }
+    .menu-open .home .top::before { display: none; }
+  }
+
+  /* phones: calmer. One thing per row, whole titles, one play badge, only the header moves */
+  @media (max-width: 600px) { .home #stars { opacity: .55; } } /* the sky sits right behind the text here */
+  @container page (width < 568px) {
+    .home .hero .cf-badge { font-size: clamp(.6rem, .3rem + 1.6cqi, .75rem); padding: 3px 8px 3px 6px; }
+    .home .hero .tagline { font-size: 1.05rem; }
+    .home .hero .chips { margin-top: 12px; }
+    .home .hero .cta { margin-top: 20px; }
+    .home .hero .cta .pill, .home .work .cta .pill { flex: 1 1 100%; padding-inline: 16px; }
+    .home .hero .cta-ghost { min-height: 48px; }
+    .home .hero .socials { justify-content: space-between; margin-top: 20px; }
+    .home .hero .socials a { width: clamp(38px, 13cqi, 44px); height: clamp(38px, 13cqi, 44px); }
+
+    /* videos: the newest one big, then three easy rows; the rest are behind All videos */
+    .home .grid.feature { grid-template-columns: minmax(0, 1fr); gap: 16px; } /* one column: 24 columns of gaps alone are wider than a phone */
+    .home .feature .vid:nth-child(n) { grid-column: 1 / -1; }
+    .home #latest .feature .vid:nth-child(n+5) { display: none; }
+    .home #latest .feature .vid:first-child figcaption { padding: 12px 14px 14px; }
+    .home #latest .feature .vid:not(:first-child) { flex-direction: row; align-items: center; gap: 14px; background: none; box-shadow: none; }
+    .home #latest .feature .vid:not(:first-child) .thumb { flex: 0 0 42%; border-radius: 12px; }
+    .home #latest .feature .vid:not(:first-child) .thumb::after { display: none; }
+    .home #latest .feature .vid:not(:first-child) figcaption { padding: 0; font-size: 1rem; line-height: 1.3; }
+    .home #latest .feature .vid:not(:first-child) .skel-line { display: none; }
+    .home .feature .vid .vt { -webkit-line-clamp: 4; line-clamp: 4; }
+    .home #latest .feature .vid time { font-size: .85rem; }
+
+    .home .sponsor img { animation: none; }
+
+    /* Shorts: a flat swipe row from the left edge, not a tilting wheel */
+    .home .shorts.coverflow { --w: min(58vw, 240px); margin-block: -2px -12px; padding: 2px var(--side) 12px; -webkit-mask-image: none; mask-image: none; perspective: none; }
+    .home .shorts.coverflow > * { transform: none !important; filter: none !important; }
+    .home .shorts.coverflow > .ghost { display: none; }
+    .home .shorts .vid .thumb::after { display: none; }
+    .home .shorts .vid .vt { -webkit-line-clamp: 3; line-clamp: 3; }
+
+    /* Discord: still stars, none behind the words */
+    .home .gx-sky { display: none; }
+    .home .gx-logo img, .home .gx-logo .gx-star { animation: none; }
+    .home .discord-go { padding: 0 14px; font-size: .85rem; }
+
+    /* work with me: numbers in one quiet strip instead of three boxes */
+    .home .work .stats { gap: 16px 24px; padding: var(--near) 0; border-block: 1px solid var(--edge); }
+    .home .work .stats > div, .home .work .stats > .big { padding: 0; border: 0; background: none; box-shadow: none; }
+    .home .work .big .stat { font-size: 3rem; }
+  }

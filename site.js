@@ -29,6 +29,7 @@ const BUILD = ME.search; // "?v=..." from the page's own <script> tag, passed on
     img.src = `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`;
     b.append(img); b.onclick = () => { // carousel cards slide to the middle of the row and open the pop-up player
       const rail = fig.closest(".rail");
+      if (fig.closest(".feature")) return lightbox(v, b, false);
       if (!rail) return play(fig);
       rail.glideTo?.(fig); lightbox(v, b, false);
     };
@@ -111,6 +112,7 @@ const BUILD = ME.search; // "?v=..." from the page's own <script> tag, passed on
 
   // show only as many tiles as fill complete rows (the open video takes a whole row by itself)
   function layout(grid) {
+    if (grid.classList.contains("feature")) return; // home: every tile always shows, the grid is laid out in CSS
     if (getComputedStyle(grid).display === "flex") return grid.tiles.forEach(f => f.hidden = false); // phone rail: every tile, side by side
     const c = cols(grid), others = grid.tiles.filter(f => f !== current);
     const full = Math.floor(others.length / c) * c;
@@ -311,7 +313,8 @@ const BUILD = ME.search; // "?v=..." from the page's own <script> tag, passed on
       clearTimeout(settle); settle = setTimeout(() => { strip.centre = centre; onCentre(centre); }, 120);
     }, { passive: true });
     addEventListener("resize", () => { centreOn(strip.centre || real()[0]); paint(); });
-    centreOn(real()[0]); paint(); strip.centre = centre;
+    // the wheel opens on the third Short, so the row is full on both sides (newest on the left); the flat phone row (no spacers) opens on the newest
+    centreOn(real()[document.body.classList.contains("home") && strip.firstElementChild.offsetWidth ? 2 : 0] || real()[0]); paint(); strip.centre = centre;
     strip.addEventListener("click", e => {
       const t = e.target.closest(".shorts > *");
       if (!t?.classList.contains("side") || t.classList.contains("ghost")) return;
@@ -356,7 +359,7 @@ const BUILD = ME.search; // "?v=..." from the page's own <script> tag, passed on
   document.querySelectorAll(".grid[data-src]").forEach(async grid => {
     grid.show = +(grid.dataset.show || 6);
     // placeholder tiles until the list arrives
-    grid.innerHTML = '<figure class="vid"><div class="thumb skel"></div><div class="skel skel-line"></div><div class="skel skel-line short"></div></figure>'.repeat(Math.ceil(grid.show / cols(grid)) * cols(grid));
+    grid.innerHTML = '<figure class="vid"><div class="thumb skel"></div><div class="skel skel-line"></div><div class="skel skel-line short"></div></figure>'.repeat(grid.classList.contains("feature") ? grid.show : Math.ceil(grid.show / cols(grid)) * cols(grid));
     let list;
     try {
       const lists = (await Promise.all(grid.dataset.src.split(",").map(async u => (await fetch(u.trim(), { cache: "no-store" })).json()))).map(l => l.filter(okId));
@@ -371,6 +374,11 @@ const BUILD = ME.search; // "?v=..." from the page's own <script> tag, passed on
       return fig;
     });
     grid.replaceChildren(...grid.tiles);
+    if (grid.classList.contains("feature") && list[0]) { // the big one gets YouTube's full-size thumbnail, when the video has one
+      const big = new Image(), small = grid.tiles[0].querySelector("img");
+      big.onload = () => { if (big.naturalWidth > 480) small.src = big.src; }; // no full-size version = a 120px grey placeholder
+      big.src = `https://i.ytimg.com/vi/${list[0].id}/maxresdefault.jpg`;
+    }
     if (grid.dataset.expand !== "false") {
       grid.more = document.createElement("button"); grid.more.className = "pill more";
       grid.more.onclick = () => {
@@ -403,7 +411,7 @@ const BUILD = ME.search; // "?v=..." from the page's own <script> tag, passed on
     }
     layout(grid);
     addEventListener("resize", () => layout(grid));
-    swipe(grid, () => (grid.tiles.find(t => !t.classList.contains("open"))?.offsetWidth || 0) + 12);
+    if (!grid.classList.contains("feature")) swipe(grid, () => (grid.tiles.find(t => !t.classList.contains("open"))?.offsetWidth || 0) + 12);
     if (grid.classList.contains("rail")) { // rail: same depth look as the Shorts wheel (side cards shrink, dim and tilt away)
       // two empty frames past each end, like the Shorts wheel, so the centre card always has neighbours (never snap targets)
       const ghost = () => Object.assign(document.createElement("div"), { className: "ghost", ariaHidden: "true" });
@@ -444,7 +452,7 @@ const BUILD = ME.search; // "?v=..." from the page's own <script> tag, passed on
   const isOpen = () => root.classList.contains("menu-open");
   const set = open => { root.classList.toggle("menu-open", open); btn.setAttribute("aria-expanded", open); };
   btn.onclick = () => { panel.classList.add("anim"); set(!isOpen()); };
-  panel.addEventListener("click", e => { const a = e.target.closest("a"); if (a && !a.classList.contains("sec")) set(false); }); // a page link closes it, a section link keeps it open
+  panel.addEventListener("click", e => { const a = e.target.closest("a"); if (a && (phone.matches || !a.classList.contains("sec"))) set(false); }); // a page link closes it, a section link keeps it open (on phones it covers the page, so any link closes it)
   document.addEventListener("click", e => { if (phone.matches && isOpen() && !panel.contains(e.target) && !btn.contains(e.target)) set(false); });
   document.addEventListener("keydown", e => { if (e.key === "Escape" && phone.matches && isOpen()) { set(false); btn.focus(); } });
   phone.addEventListener("change", () => { if (phone.matches) set(false); });
@@ -891,4 +899,42 @@ document.querySelectorAll("[data-live]").forEach(el => {
       if (live.length) requestAnimationFrame(step); else ctx.clearRect(0, 0, innerWidth, innerHeight);
     }); }
   }
+})();
+
+// galaxy ring: pixel stars orbit the home avatar like the ring around the Discord mascot, passing behind it and back in front:
+// the night sky's own star sprites, twinkling, in a faint trail of dust in the site's blues.
+// Two low-res canvases (one each side of the avatar) scaled up 3x (2x on phones). Clicks pass through; stops off screen; off for reduced motion.
+(() => {
+  const box = document.querySelector(".orbit");
+  if (!box || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  let PX = 3; const TILT = -.32, COLORS = ["#2ec5f5", "#1a8fe0", "#8fe3ff", "#8fe3ff", "#f2f8ff"];
+  const layers = ["back", "front"].map(n => { const c = document.createElement("canvas"); c.className = "ring " + n; c.setAttribute("aria-hidden", "true"); box.append(c); return c; });
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const dust = Array.from({ length: 130 }, () => ({ a: rand(0, 6.283), r: rand(.86, 1.08), v: rand(.32, .42), c: COLORS[Math.random() * COLORS.length | 0], o: rand(.18, .5) }));
+  const sprites = ["star-s", "star-m", "star-l"].map(n => Object.assign(new Image(), { src: ROOT + "assets/" + n + ".png" }));
+  const stars = [2, 1, 0, 1, 2, 0, 1, 1, 2, 0, 1, 0].map((k, i, all) => ({ a: (i + rand(-.3, .3)) / all.length * 6.283, r: rand(.92, 1.04), v: .37, o: 1, img: sprites[k], t: rand(0, 6.283) }));
+  let raf = 0, last = 0, born = 0, W, H;
+  const size = () => { PX = box.offsetWidth <= 120 ? 2 : 3; W = Math.round(box.offsetWidth * 1.7 / PX); H = Math.round(box.offsetHeight * 1.3 / PX);
+    layers.forEach(c => { c.width = W; c.height = H; c.style.width = W * PX + "px"; c.style.height = H * PX + "px"; }); };
+  const draw = now => {
+    raf = requestAnimationFrame(draw);
+    const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; born ||= now;
+    const grow = 1 - (1 - Math.min(1, (now - born) / 1400)) ** 3; // on load the ring opens out from behind the avatar
+    const ctx = layers.map(c => { const x = c.getContext("2d"); x.clearRect(0, 0, W, H); return x; });
+    const half = box.offsetWidth / PX / 2, R = half * 1.36 * grow, cos = Math.cos(TILT), sin = Math.sin(TILT);
+    for (const p of [...dust, ...stars]) {
+      p.a += p.v * dt * (1 + (1 - grow) * 6);
+      const ex = Math.cos(p.a) * R * p.r, ey = Math.sin(p.a) * R * .4 * p.r, near = Math.sin(p.a);
+      const x = Math.round(W / 2 + ex * cos - ey * sin), y = Math.round(H / 2 + ex * sin + ey * cos), g = ctx[near > 0 ? 1 : 0];
+      // over the avatar the ring fades to 30%, easing in from the avatar's edge, so it never hides the face
+      const inside = Math.max(0, Math.min(1, (half - Math.max(Math.abs(x - W / 2), Math.abs(y - H / 2))) / (half * .35)));
+      g.globalAlpha = p.o * (.75 + near * .25) * (near > 0 ? 1 - .7 * inside : 1);
+      if (!p.img) { g.fillStyle = p.c; g.fillRect(x, y, 1, 1); continue; }
+      if (!p.img.naturalWidth) continue; // not loaded (yet)
+      g.globalAlpha *= .8 + Math.round(Math.sin(now / 700 + p.t) * 2) / 2 * .2; // stepped twinkle, like the sky
+      g.drawImage(p.img, x - (p.img.width >> 1), y - (p.img.height >> 1));
+    }
+  };
+  size(); addEventListener("resize", size);
+  new IntersectionObserver(([e]) => { cancelAnimationFrame(raf); if (e.isIntersecting) { last = performance.now(); raf = requestAnimationFrame(draw); } }).observe(box);
 })();
