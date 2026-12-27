@@ -818,7 +818,7 @@ document.querySelectorAll("[data-live]").forEach(el => {
     try { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = buf; s.playbackRate.value = rate; g.gain.value = volume; s.connect(g).connect(ac.destination); s.start(); } catch {} };
 
   document.querySelectorAll(".avatar").forEach(av => {
-    const original = av.src, S = 256; // cracked copies are drawn at 256px (crisp at 84px on 3x screens)
+    const original = av.src, S = 512; // cracked copies are drawn at 512px (crisp at 280px on 2x screens)
     const clean = img(original); // always crack / sample the clean picture, never the last cracked copy
     let progress = 0, holding = false, last = 0, lastSound = 0, lastBit = 0, idle, texture, busy = false, shown = -1;
     av.draggable = false; av.style.webkitTouchCallout = "none"; av.style.touchAction = "none"; av.style.userSelect = "none";

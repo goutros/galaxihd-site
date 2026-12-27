@@ -65,7 +65,6 @@
     width: 84px; height: 84px; flex: none;
     border-radius: 22px; border: 3px solid var(--card);
     box-shadow: 0 6px 18px rgba(8, 40, 90, .25);
-    image-rendering: pixelated;
   }
   h1, h2 { margin: 8px 0 4px; font-weight: 700; }
   h2 { font-size: 1.6rem; } /* one size for every section title, on every page */
@@ -809,7 +808,7 @@
   .ring { position: absolute; left: 50%; top: 50%; translate: -50% -50%; image-rendering: pixelated; pointer-events: none; max-width: none; }
   .ring.back { z-index: 0; } .ring.front { z-index: 2; }
   .home .hero .id { grid-column: 2; grid-row: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 0; }
-  .home .hero .name { height: 60px; margin-left: -5px; } /* the image has a sliver of empty space on its left */
+  .home .hero .name { width: 507px; max-width: 100%; height: auto; } /* 1.5x the logo's own pixels: exact on 2x screens */
   .home .hero .cf-badge { font-size: .8rem; padding: 5px 12px 5px 10px; }
   .home .hero .cf-badge svg { height: 12px; }
   .home .hero .tagline { grid-column: 2; grid-row: 3; margin-top: 16px; font-size: 1.2rem; line-height: 1.4; text-wrap: balance; }
@@ -876,7 +875,6 @@
     .home .hero .hero-sky { height: clamp(90px, 60px + 10cqi, 130px); }
     .orbit { grid-row: 1; width: var(--av); height: var(--av); }
     .home .hero .id { grid-row: 1; flex-direction: column; align-items: flex-start; gap: 10px; }
-    .home .hero .name { height: clamp(26px, 9cqi, 56px); margin-left: -3px; }
     .home .hero .tagline, .home .hero .chips, .home .hero .cta, .home .hero .socials { grid-column: 1 / -1; grid-row: auto; }
     .home .hero .tagline { margin-top: var(--head); }
     .home .work .stats { grid-template-columns: 1fr 1fr; }
@@ -900,6 +898,13 @@
   /* phones: calmer. One thing per row, whole titles, one play badge, only the header moves */
   @media (max-width: 600px) { .home #stars { opacity: .55; } } /* the sky sits right behind the text here */
   @container page (width < 568px) {
+    /* the logo gets the full width on its own row; the badge and tagline sit beside the avatar under it */
+    .home .hero .id { display: contents; }
+    .home .hero h1 { grid-area: 1 / 1 / 2 / -1; margin-bottom: 16px; }
+    .home .hero .name { width: 100%; max-width: 380px; margin-inline: auto; }
+    .orbit { grid-area: 2 / 1 / 4 / 2; }
+    .home .hero .cf-badge { grid-area: 2 / 2; place-self: end start; }
+    .home .hero .tagline { grid-area: 3 / 2; align-self: start; margin-top: 8px; }
     .home .hero .cf-badge { font-size: clamp(.6rem, .3rem + 1.6cqi, .75rem); padding: 3px 8px 3px 6px; }
     .home .hero .tagline { font-size: 1.05rem; }
     .home .hero .chips { margin-top: 12px; }
