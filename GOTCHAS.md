@@ -6,3 +6,5 @@
 - Testing the avatar mining egg in a browser starts the boss music out loud: don't trigger it in an automated check without muting first (`AudioContext.prototype.resume` stubbed, or close the tab straight after). (2026-12-12)
 - `.pill` sets `white-space: nowrap` further down style.css, so a wrap override needs `.pill.tier-go`, not `.tier-go`. (2026-12-12)
 - The pages carry a Content-Security-Policy meta tag (2026-12-22): no inline <script> (put JS in a file), and a new outside host (embed, API, font, image CDN) must be added to the CSP on every page or the browser silently blocks it.
+- Visitor stats: `stats.js` sends page views and link clicks to galaxihd.goatcounter.com. Off galaxihd.com it only prints to the console. Changed it? Bump its ?v= too. Record anything new, and the privacy page has to say so. (2026-12-29)
+- Oxanium is hosted in assets/fonts/. Never link Google Fonts again: it hands Google every visitor's IP address. (2026-12-29)

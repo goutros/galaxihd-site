@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://i.ytimg.com; frame-src https://www.youtube-nocookie.com; connect-src 'self' https://api.socialcounts.org; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://i.ytimg.com; frame-src https://www.youtube-nocookie.com; connect-src 'self' https://api.socialcounts.org https://galaxihd.goatcounter.com; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0c1838" media="(prefers-color-scheme: light)">
@@ -11,19 +11,34 @@
 <meta name="description" content="Privacy policy for galaxihd.com and Galaxi Vault Analytics.">
 <meta name="robots" content="noindex">
 <link rel="icon" type="image/png" href="../assets/favicon-2027.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Oxanium:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../style.css?v=202612261640">
-<style>.legal{max-width:720px;margin:0 auto;padding:96px 16px 64px;line-height:1.6}.legal h1{margin-bottom:.25em}.legal h2{margin-top:1.6em}.legal{color:#eaf6ff;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}.legal a{color:#8fd8ff}</style>
+<link rel="stylesheet" href="../style.css?v=202612291540">
+<style>.legal{max-width:720px;margin:0 auto;padding:96px 16px 64px;line-height:1.6}.legal h1{margin-bottom:.25em}.legal h2{margin-top:1.6em}.legal{color:#eaf6ff;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}.legal a{color:#8fd8ff}#stats-toggle{border:0;margin-right:8px;background:var(--sky-deep);color:#fff;font:inherit;font-weight:700;cursor:pointer}</style>
 </head>
 <body>
 <main class="legal">
 <h1>Privacy policy</h1>
-<p>Last updated: 23 October 2026</p>
+<p>Last updated: 29 December 2026</p>
 
 <h2>This website</h2>
-<p>galaxihd.com is a static site. It has no accounts, no forms that store data, and no tracking cookies of its own. Embedded content (like YouTube videos) follows that provider's own privacy policy.</p>
+<p>galaxihd.com is a static site run by GalaxiHD. It has no accounts, no forms that store data, no ads and no tracking cookies.</p>
+
+<h2>Visitor stats</h2>
+<p>I count visits so I know which pages and links are useful. The counting is done by <a href="https://www.goatcounter.com/help/privacy">GoatCounter</a>, which keeps its data in Finland and Germany.</p>
+<ul>
+<li><strong>What is counted:</strong> the page, the site or tagged link you came from, your country, browser, system and screen width, and clicks on email, social and sponsor links.</li>
+<li><strong>What isn't kept:</strong> your IP address, your name, or anything that follows you to other sites. Your IP address is used for a moment to work out the country and to avoid counting you twice.</li>
+<li><strong>What it's for:</strong> totals only. It is never sold or used for ads.</li>
+</ul>
+<p>You can turn this off. Your choice is saved in this browser only.</p>
+<p><button type="button" class="pill" id="stats-toggle">Don't count my visits</button> <span id="stats-state" role="status"></span></p>
+
+<h2>Other services on this site</h2>
+<p>These load from other companies, so they receive your IP address, as any website does. Each follows its own privacy policy.</p>
+<ul>
+<li><strong>Google:</strong> thumbnails for YouTube videos. The YouTube player only loads when you press play.</li>
+<li><strong>socialcounts.org:</strong> the live subscriber count.</li>
+<li><strong>GitHub Pages:</strong> hosts the site.</li>
+</ul>
 
 <h2>Galaxi Vault Analytics</h2>
 <p>Galaxi Vault Analytics is a private tool used only by GalaxiHD to read analytics for the GalaxiHD YouTube channel. It is not offered to anyone else.</p>
@@ -36,8 +51,9 @@
 <p>Use of information received from Google APIs follows the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
 
 <h2>Contact</h2>
-<p>teamgalaxihd@gmail.com</p>
+<p>Questions, or want something removed? Email teamgalaxihd@gmail.com.</p>
 <p><a href="../">Back to galaxihd.com</a></p>
 </main>
+<script src="../stats.js?v=202612291530"></script>
 </body>
 </html>
