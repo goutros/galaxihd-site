@@ -1,4 +1,4 @@
-// Visitor stats, sent to GoatCounter: page views and clicks on the links that matter. No cookies, nothing that identifies a person.
+// Visitor stats, sent to GoatCounter: page views, clicks on the links that matter, video plays and how boss fights end. No cookies, nothing that identifies a person.
 // CODE is the GoatCounter account name: the numbers are at galaxihd.goatcounter.com. Anywhere but galaxihd.com it only prints to the console.
 (() => {
   const CODE = "galaxihd";
@@ -23,6 +23,7 @@
   }
 
   count(location.pathname, document.title);
+  window.stat = (name, title) => count(name, title, true); // for site.js (video plays) and the boss fight
 
   const NAMES = { "youtube.com": "youtube", "discord.gg": "discord", "x.com": "x", "instagram.com": "instagram", "tiktok.com": "tiktok", "throne.com": "throne", "shockbyte.com": "sponsor-shockbyte", "curseforge.com": "curseforge" };
   function nameOf(a) {

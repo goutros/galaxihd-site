@@ -190,7 +190,10 @@
     // ---------- battle state ----------
     let player, foe, state, menuIx, subIx, sub, queue, typing, after, turn, box, soul, bullets, timers, clock, attackEnd, aim, fx, flavor, talk;
     const btns = ["FIGHT", "ACT", "ITEM", "MERCY"].map((t, i) => ({ t, x: [32, 185, 345, 500][i], y: 432, w: 110, h: 42 }));
+    let over = false; // this fight has had its ending counted
+    const note = how => { over = how !== "start"; if (!test) window.stat?.("boss-" + how, "Boss fight: " + how); };
     function reset(story) { // story: play the opening dialogue this time
+      over = false;
       storyMode = story;
       player = { name: boss.playerName || "YOU", lv: 1, hp: 20, max: 20, items: (boss.items || []).map(i => ({ ...i })) };
       foe = { hp: boss.hp, max: boss.hp, spare: 0, shake: 0, flags: {}, uses: {}, loop: 0 }; firstTurn = true; foeSprite = sprite; // uses: how many times each menu pick was made this fight
@@ -265,7 +268,7 @@
         return talkThen(next.say, () => { tttBoard(ttt.stage + 1); tttRound(); }); }
       talkThen(w === 1 ? P.roundWin : P.roundLose, tttRound);
     }
-    function tttEnd(how) { ttt = null; box.tw = MW; box.th = MH; foe.spared = how !== "lose"; state = "end"; say(linesOf(boss.phone.end[how]), exit); }
+    function tttEnd(how) { note("phone-" + how); ttt = null; box.tw = MW; box.th = MH; foe.spared = how !== "lose"; state = "end"; say(linesOf(boss.phone.end[how]), exit); }
     function tttUpdate() {
       if (state === "tttEnd") { if (clock >= ttt.at) ttt.then(); return; }
       if (clock < ttt.at) return;
@@ -436,11 +439,11 @@
       if (!quit) return toMenu();
       const lines = vary([...c.say]); state = "talk"; after = () => { foe.spare = Infinity; toMenu(); flavor = vary(c.flavor) || flavor; }; talkLine(lines.shift(), lines); // SPARE turns yellow
     }
-    function win() { state = "end"; box.tw = MW; box.th = MH; box.ox = box.oy = 0; soul.hide = false; soul.inv = 0; // back to the text box (an attack can win mid-dodge: api.hitFoe)
+    function win() { note("win"); state = "end"; box.tw = MW; box.th = MH; box.ox = box.oy = 0; soul.hide = false; soul.inv = 0; // back to the text box (an attack can win mid-dodge: api.hitFoe)
       const at = foe.flags.soulAt; if (at) { soul.x = at.x; soul.y = at.y; outro = { runAt: null }; } // foe.flags.soulAt: an attack left the heart there for the ending; it runs off once the narrator starts
       say([].concat(boss.onWin(foe)), exit); }
     let outro = null;
-    function spare() { state = "end"; foe.spared = true; sfx.spare(); say([].concat(boss.onSpare(foe)), exit); }
+    function spare() { note("spare"); state = "end"; foe.spared = true; sfx.spare(); say([].concat(boss.onSpare(foe)), exit); }
     // Undertale's death: the SOUL freezes, cracks, shatters into falling shards, then GAME OVER fades in and a line is typed out
     let deadLine = null, death = null;
     // the death screen's whole timeline in one place, so the fake one (events/fakeover.js) is the real one frame for frame:
@@ -459,7 +462,7 @@
             if (line.n >= line.text.length) { const h = (s, y) => bmText(BMF.curs, s, Math.round(320 - bmWidth(BMF.curs, s) / 2), y, "#808080"); h("Z / tap: try again    X: leave", 424); h("R / tap here: replay with dialogue", 452); } } } };
     }
     function gameOver() {
-      deaths++; soul.dead = 1; state = "dead"; clock = 0; bullets = []; stopMusic();
+      note("death"); deaths++; soul.dead = 1; state = "dead"; clock = 0; bullets = []; stopMusic();
       death = deathScreen(soul.x, soul.y); deadLine = death.line;
     }
     function exit() { cleanup(); }
@@ -779,7 +782,7 @@
         } };
       }
       if (name === "MERCY") sub = { options: [{ label: "Spare", color: foe.spare >= (boss.spareAt || 1) ? YELLOW : "#fff" }, { label: "Flee" }], cols: 1, pick: (o, i) => { picked(o.label);
-        if (i === 1) { sfx.flee(); return say(boss.onFlee || GALAXI_TALK.box.fled, exit); }
+        if (i === 1) { note("flee"); sfx.flee(); return say(boss.onFlee || GALAXI_TALK.box.fled, exit); }
         if (foe.spare >= (boss.spareAt || 1)) { const l = vary([].concat(boss.concede?.spared || [])); /* spared can be a one(...) of whole exchanges */ if (!l.length) return spare(); state = "talk"; after = spare; return talkLine(l.shift(), l); }
         say(boss.notSpareable || GALAXI_TALK.box.cantSpare, enemyTurn);
       } };
@@ -923,11 +926,12 @@
     function drawDead() { death.draw(clock); }
 
     function cleanup() {
+      if (!over) note("quit");
       cancelAnimationFrame(raf); removeEventListener("keydown", kd, true); removeEventListener("keyup", ku, true); removeEventListener("blur", onBlur); removeEventListener("resize", fit);
       document.documentElement.style.overflow = oldOverflow; wrap.remove(); stopMusic(); try { ac && ac.close(); } catch {}
     }
     close.onclick = cleanup;
-    reset(test && "story" in test ? test.story : !seenOpening); if (!sim) raf = requestAnimationFrame(frame); // test.story: force story mode on/off
+    reset(test && "story" in test ? test.story : !seenOpening); note("start"); if (!sim) raf = requestAnimationFrame(frame); // test.story: force story mode on/off
     if (test && test.turn != null) { startMusic(); turn = test.turn; Object.assign(foe.flags, test.flags); toMenu(); enemyTurn(); } // test.flags: e.g. { mario: 1600 } starts 1-1 at that scroll
     if (test) window.__egg = { get soul() { return soul; }, api, get player() { return player; }, get foe() { return foe; }, get bullets() { return bullets; }, get state() { return state; }, get clock() { return clock; }, get box() { return box; }, get ttt() { return ttt; }, get attackEnd() { return attackEnd; }, get plan() { return plan; }, get labels() { return btns.map(b => b.t); }, get cur() { return cur; }, get modal() { return modal; }, get talk() { return talk; }, get typing() { return typing; }, get flavor() { return flavor; }, get bubble() { return bubble; }, get deadLine() { return deadLine; }, get sub() { return sub; }, get turn() { return turn; }, canvas: cv, touches: b => touches(b),
       tick(ms = 1000 / 60) { step(ms); }, // sim: one frame

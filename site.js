@@ -38,7 +38,9 @@ const BUILD = ME.search; // "?v=..." from the page's own <script> tag, passed on
 
   // pop-up player (carousels): the video zooms out of its card to the middle of the screen, above a dimmed page,
   // rounded corners, its thumbnail breathing until YouTube loads. (x), Esc or a click outside zooms it back into the card.
+  const played = (v, kind) => window.stat?.(`play-${kind}-${v.id}`, `Played: ${v.title}`);
   function lightbox(v, origin, tall, onClose) {
+    played(v, tall ? "short" : "video");
     const dlg = document.createElement("dialog"); dlg.className = "vlight"; dlg.setAttribute("aria-label", v.title);
     dlg.innerHTML = '<div class="vl-bg"></div><div class="vl-frame loading"></div><button class="vl-x" aria-label="Close video"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>';
     const frame = dlg.querySelector(".vl-frame"), bg = dlg.querySelector(".vl-bg"), x = dlg.querySelector(".vl-x");
@@ -87,6 +89,7 @@ const BUILD = ME.search; // "?v=..." from the page's own <script> tag, passed on
   }
 
   function player(v) {
+    played(v, "video");
     const wrap = document.createElement("div"); wrap.className = "player poster";
     wrap.style.setProperty("--poster", `url(https://i.ytimg.com/vi/${v.id}/hqdefault.jpg)`);
     const f = document.createElement("iframe");
